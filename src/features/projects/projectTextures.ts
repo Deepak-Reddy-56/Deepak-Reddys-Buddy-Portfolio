@@ -41,21 +41,38 @@ export function makeProjectTexture(project: Project, onReady: () => void): HTMLC
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, radius);
     ctx.clip();
+    try {
     if(img) {
-      ctx.drawImage(img, crop.x*img.naturalWidth, crop.y*img.naturalHeight,
-        crop.w*img.naturalWidth, crop.h*img.naturalHeight, x, y, w, h);
+      // Rasterize the entire source into a known square before cropping.
+      // SVG intrinsic dimensions can otherwise disagree with their viewBox.
+      const raster = document.createElement('canvas');
+      raster.width = raster.height = SIZE;
+      const source = raster.getContext('2d');
+      if (!source) throw new Error('Artwork rasterization unavailable');
+      source.drawImage(img, 0, 0, SIZE, SIZE);
+      ctx.drawImage(raster, crop.x*SIZE, crop.y*SIZE,
+        crop.w*SIZE, crop.h*SIZE, x, y, w, h);
     } else {
       ctx.fillStyle = '#34322f';
       ctx.textAlign = 'center';
       ctx.font = '500 44px Arial, sans-serif';
       ctx.fillText(project.name, SIZE/2, SIZE/2, w-48);
     }
-    ctx.restore();
+    } finally { ctx.restore(); }
   };
   draw();
   const img = new Image();
   img.decoding = 'async';
-  img.onload = () => { draw(img); onReady(); };
+  img.onload = () => {
+    try {
+      draw(img);
+    } catch {
+      // Restore the named placeholder if a source cannot be rasterized.
+      draw();
+    }
+    onReady();
+  };
+  img.onerror = () => { draw(); onReady(); };
   img.src = projectTileUrl(project);
   return canvas;
 }
