@@ -63,7 +63,7 @@ export class BuddyPersonality {
   /** Clicked: the next outfit. */
   click(): void {
     const view = buddyHost.view;
-    if (!view || this.introPlaying || view.twirling) return;
+    if (!view || this.introPlaying || view.twirling || buddyVoice.isSpeaking) return;
     this.outfit = (this.outfit + 1) % OUTFITS.length;
     const name = OUTFITS[this.outfit];
     view.setAccessory(name, true);
@@ -75,7 +75,7 @@ export class BuddyPersonality {
 
   private say(quip: Quip): void {
     const seat = this.host.activeSeat();
-    if (!seat || seat === 'menu') return;
+    if (!seat || seat === 'menu' || this.introPlaying || buddyVoice.isSpeaking) return;
     buddyQuip.say(seat, quip.caption);
     void buddyVoice.playLine(quipLine(quip));
     this.host.wake();
@@ -104,7 +104,7 @@ export class BuddyPersonality {
     const away = performance.now() - this.awaySince;
     this.awaySince = null;
     const view = buddyHost.view;
-    if (away < AWAY_MS || !view || this.introPlaying || !this.host.activeSeat()) return;
+    if (away < AWAY_MS || !view || this.introPlaying || buddyVoice.isSpeaking || !this.host.activeSeat()) return;
     // Caught napping: eyes shut for a beat, then wide awake and in denial.
     view.setSleep(1);
     this.host.wake();

@@ -189,6 +189,8 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
     document.querySelectorAll('[data-buddy-active]').forEach((seat) => seat.removeAttribute('data-buddy-active'));
     showProfile(false);
     showDetails(false);
+    // Explicit replay replaces any old seat quip before the intro owns speech.
+    buddyVoice.cancel();
     buddySpeech.set(null);
     buddyHost.view?.setConcealed(true);
     setIntroState('playing');
@@ -264,19 +266,25 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
     const script = async () => {
       expression = 'greeting';
       await say(lines.hey);
-      await wait(450);
+      if (finished.current) return;
+      await wait(700);
+      if (finished.current) return;
       expression = 'happy';
       await say(lines.selfJoke);
       if (finished.current) return;
-      await wait(600);
+      await wait(800);
+      if (finished.current) return;
       // He turns to Deepak's photo — the profile pops up — then reads the name tag.
       expression = 'curious';
       lookTarget = 'photo';
       await wait(350);
+      if (finished.current) return;
       showProfile(true);
       await wait(500);
+      if (finished.current) return;
       introducingDeepak = true;
       await say(lines.deepak);
+      if (finished.current) return;
       introducingDeepak = false;
       lookTarget = 'tag';
       await wait(350);
@@ -285,7 +293,8 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
       await wait(400);
       await say(lines.deepakJoke);
       if (finished.current) return;
-      await wait(500);
+      await wait(800);
+      if (finished.current) return;
       // E: he turns away and flies up to his corner; the bio and stats come in.
       const from = introSeat();
       const to = heroSeat();
@@ -297,6 +306,7 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
       showDetails(true);
       flight = { at: performance.now(), from, to };
       await wait(FLY_MS);
+      if (finished.current) return;
       // Settled in his corner, he says his line there (it darkens word by word as he speaks).
       activateHeroLine();
       expression = 'happy';
@@ -304,7 +314,8 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
       if (finished.current) return;
       buddyQuip.say('hero', quips.settle.caption);
       await buddyVoice.playLine(quipLine(quips.settle));
-      await wait(500);
+      if (finished.current) return;
+      await wait(800);
       finish('done');
     };
 
@@ -353,8 +364,11 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
         if (r < morph.swap || status !== 'live' || !view || !windowEl) return;
         swappedAt = r;
       }
-      // From here on Buddy must stay live; otherwise reveal the page rather than leave a blank intro.
+      // Once the spoken script begins, a temporary renderer/context loss
+      // must not cancel its audio. Let the script finish and reveal the page.
+      // Before dialogue begins, retain the existing visual fallback.
       if (status !== 'live' || !view || !windowEl) {
+        if (scriptStarted) return;
         loop.dispose();
         finish('done');
         return;

@@ -45,9 +45,10 @@ export function SpokenLine({ line, mode, className }: SpokenLineProps) {
     if (mode === 'voice') {
       let started = false;
       const tick = () => {
-        const p = buddyVoice.progress();
+        const p = buddyVoice.captionProgress();
         if (p !== null) started = true;
-        // Before his voice starts: grey; after it ends: all ink.
+        // Reveal a little behind the actual speech, then leave the completed
+        // caption readable throughout the post-line beat.
         paint(p ?? (started ? 1 : 0));
         if (!(started && p === null)) raf = requestAnimationFrame(tick);
       };

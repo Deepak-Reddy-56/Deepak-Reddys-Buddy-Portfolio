@@ -149,6 +149,7 @@ type ActiveLine = {
   last: number;
   raf: number;
   finish: () => void;
+  completion: Promise<void>;
 };
 
 class BuddyVoice {
@@ -212,79 +213,85 @@ class BuddyVoice {
    * the mouth stay in step. Resolves when the line has finished (or was cancelled).
    */
   playLine(line: BuddyLine): Promise<void> {
-    this.stopLine();
-    return new Promise((resolve) => {
-      let done = false;
-      let timer = 0;
-      const audio = soundEngine.isEnabled && line.src
-        ? (this.clips.get(line.src) ?? new Audio(line.src))
-        : null;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        window.clearTimeout(timer);
-        window.cancelAnimationFrame(entry.raf);
-        if (entry.audio) {
-          entry.audio.onended = null;
-          entry.audio.onerror = null;
-          entry.audio.pause();
-        }
-        if (this.active === entry) this.active = null;
-        resolve();
-      };
-      const entry: ActiveLine = {
-        line, audio, media: 0, last: performance.now(), raf: 0, finish,
-      };
-      this.active = entry;
-      const fallback = () => {
-        if (done || !entry.audio) return;
-        entry.media = Math.max(entry.media, entry.audio.currentTime || 0);
+    // Speech has one owner at a time. Incidental requests must not interrupt
+    // an active sentence. Intro callers await completion; personality callers
+    // also guard against overlapping speech before changing captions.
+    if (this.active) return this.active.completion;
+
+    let resolve!: () => void;
+    const completion = new Promise<void>((done) => { resolve = done; });
+    let done = false;
+    const audio = soundEngine.isEnabled && line.src
+      ? (this.clips.get(line.src) ?? new Audio(line.src))
+      : null;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.cancelAnimationFrame(entry.raf);
+      if (entry.audio) {
         entry.audio.onended = null;
         entry.audio.onerror = null;
-        entry.audio.pause();
-        entry.audio = null;
-        entry.last = performance.now();
-      };
-      let lastProgressAt = performance.now();
-      const tick = (now: number) => {
-        if (done) return;
-        const dt = Math.max(0, (now - entry.last) / 1000);
-        entry.last = now;
-        if (entry.audio) {
-          const current = entry.audio.currentTime;
-          if (current > entry.media + 0.001) lastProgressAt = now;
-          entry.media = current;
-          if (entry.audio.ended) { finish(); return; }
-          // Do not trap the intro if media cannot load or advance.
-          if (now - lastProgressAt > 5000) fallback();
-        } else {
-          entry.media += dt;
-          if (entry.media >= line.duration) { finish(); return; }
-        }
-        entry.raf = window.requestAnimationFrame(tick);
-      };
+        if (!entry.audio.ended) entry.audio.pause();
+      }
+      if (this.active === entry) this.active = null;
+      resolve();
+    };
+    const entry: ActiveLine = {
+      line, audio, media: 0, last: performance.now(), raf: 0, finish, completion,
+    };
+    this.active = entry;
 
-      // The ended event is the normal handoff; this timer is only a watchdog.
-      timer = window.setTimeout(finish, line.duration * 1000 + 12000);
-      if (audio) {
+    const fallback = () => {
+      if (done || !entry.audio) return;
+      entry.media = Math.max(entry.media, entry.audio.currentTime || 0);
+      entry.audio.onended = null;
+      entry.audio.onerror = null;
+      entry.audio.pause();
+      entry.audio = null;
+      entry.last = performance.now();
+    };
+    let lastProgressAt = performance.now();
+    const tick = (now: number) => {
+      if (done) return;
+      const elapsed = Math.max(0, now - entry.last);
+      entry.last = now;
+      // Background tabs and slow frames can suspend rAF while media continues.
+      // Don't confuse that suspension with a media stall.
+      if (document.hidden || elapsed > 1000) lastProgressAt = now;
+      if (entry.audio) {
+        const current = entry.audio.currentTime;
+        if (current > entry.media + 0.001) lastProgressAt = now;
+        entry.media = current;
+        if (entry.audio.ended) { finish(); return; }
+        // Only recover from a prolonged, visible lack of media progress.
+        // There is deliberately no deadline based on the estimated clip length.
+        if (!document.hidden && now - lastProgressAt > 15000) fallback();
+      } else if (!document.hidden) {
+        entry.media += Math.min(elapsed, 250) / 1000;
+        if (entry.media >= line.duration) { finish(); return; }
+      }
+      entry.raf = window.requestAnimationFrame(tick);
+    };
+
+    if (audio) {
+      audio.onended = finish;
+      audio.onerror = fallback;
+      try {
         audio.currentTime = 0;
         audio.defaultPlaybackRate = SPEECH_RATE;
         audio.playbackRate = SPEECH_RATE;
-        audio.onended = finish;
-        audio.onerror = fallback;
         void audio.play().catch(fallback);
+      } catch {
+        fallback();
       }
-      entry.raf = window.requestAnimationFrame(tick);
-    });
+    }
+    entry.raf = window.requestAnimationFrame(tick);
+    return completion;
   }
 
   private stopLine(): void {
     const current = this.active;
     if (!current) return;
-    if (current.audio) {
-      current.audio.onended = null;
-      current.audio.pause();
-    }
     current.finish();
   }
 
@@ -301,6 +308,27 @@ class BuddyVoice {
     const audio = active.audio;
     const t = audio && !audio.paused ? audio.currentTime : active.media;
     return clamp01(t / active.line.duration);
+  }
+
+  /** Subtitles follow speech with a small reading delay, without speeding
+   * through the recording's natural silences. Word timings are estimated
+   * from voiced frames; the actual audio clock still drives the mouth. */
+  captionProgress(): number | null {
+    const active = this.active;
+    if (!active) return null;
+    const audio = active.audio;
+    const t = audio && !audio.paused ? audio.currentTime : active.media;
+    const frame = Math.max(0, Math.floor((t - 0.24) * 60));
+    const envelope = active.line.envelope;
+    let voiced = 0;
+    let elapsed = 0;
+    for (let i = 0; i < envelope.length; i++) {
+      if (envelope[i] >= 0.06) {
+        voiced++;
+        if (i < frame) elapsed++;
+      }
+    }
+    return voiced ? clamp01(elapsed / voiced) : clamp01((t - 0.24) / active.line.duration);
   }
 
   get isSpeaking(): boolean {
