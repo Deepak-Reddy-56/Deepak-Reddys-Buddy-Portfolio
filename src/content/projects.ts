@@ -1,7 +1,7 @@
 /**
  * Project index. Descriptions, team context and status are grounded in each
- * project's own repository. Interface artwork is an original visual study,
- * not a screenshot of a deployed product.
+ * project's own repository. Project tiles are original illustrative artwork,
+ * not screenshots of deployed products.
  */
 export type Project = {
   slug: string;
@@ -22,6 +22,13 @@ export const projects: readonly Project[] = [
     stack: ['Hyperledger Fabric', 'React', 'Node.js', 'MongoDB Atlas'],
     context: 'Team project · five contributors',
     repo: 'https://github.com/Deepak-Reddy-56/secure-bms-provenance',
+  },
+  {
+    slug: 'vroom',
+    name: 'Vroom',
+    summary: 'A backend-first vehicle rental platform with customer bookings, branch fleet operations, conflict-free availability checks and pickup/return settlement.',
+    stack: ['React', 'Node.js', 'Express', 'MongoDB', 'JWT'],
+    repo: 'https://github.com/Deepak-Reddy-56/Vehicle_Rental_management',
   },
   {
     slug: 'lotlens',

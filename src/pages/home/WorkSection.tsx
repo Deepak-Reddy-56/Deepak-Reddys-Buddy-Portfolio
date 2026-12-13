@@ -7,7 +7,7 @@ import { Icon } from '../../components/ui/Icon';
 import { TwoTone } from '../../components/ui/TwoTone';
 import { dialogue } from '../../content/dialogue';
 import { createGlassGallery } from '../../features/projects/glassGallery';
-import { ProjectArtwork } from './ProjectArtwork';
+import { projectTileUrl } from '../../features/projects/projectTextures';
 import section from './section.module.css';
 import styles from './WorkSection.module.css';
 
@@ -81,7 +81,10 @@ export function WorkSection() {
           <div ref={mount} className={styles.mount} tabIndex={0} onKeyDown={keyboard}
             aria-label="Project gallery. Drag or swipe, use left and right arrows, Enter to focus, Escape to close."/>
           {(mode==='pending'||mode==='dom')&&(
-            <div className={styles.fallback} aria-hidden="true"><ProjectArtwork kind={active.slug}/></div>
+            <div className={styles.fallback} aria-hidden="true" data-fallback-focused={focused?'true':undefined}>
+              <span>{active.name}</span>
+              <img key={active.slug} src={projectTileUrl(active)} alt="" draggable={false} onError={event=>{event.currentTarget.style.visibility='hidden';}} />
+            </div>
           )}
           <button type="button" className={styles.focus} onClick={toggle} aria-pressed={focused}>
             {focused?'Close':'View'} <span aria-hidden="true">{focused?'×':'↗'}</span>
@@ -102,7 +105,7 @@ export function WorkSection() {
             Repository <Icon name="arrow-up-right" size={15}/>
           </a>
         </div>
-        <div className={styles.note}><span>Drag or swipe to explore · Tap to focus</span><span>Original interface studies, built in code</span></div>
+        <div className={styles.note}><span>Drag or swipe to explore · Tap to focus</span><span>Original project artwork · illustrative, not screenshots</span></div>
       </div>
     </section>
   );

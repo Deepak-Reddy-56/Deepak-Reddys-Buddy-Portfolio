@@ -5,10 +5,10 @@ import { makeProjectTexture } from './projectTextures';
 const wrap = (n:number, count:number) => ((n % count) + count) % count;
 const clamp = (n:number, lo:number, hi:number) => Math.min(hi,Math.max(lo,n));
 const N = projects.length;
-const ASPECT = 960 / 576;
+const ASPECT = 1;
 
 type Events = { onActive:(index:number)=>void; onFocus:(open:boolean)=>void; onMode:(mode:'glass'|'flat')=>void };
-type Lens = { draw:(input:HTMLCanvasElement, effect:number, now:number, mobile:boolean)=>void; dispose:()=>void };
+type Lens = { draw:(input:HTMLCanvasElement, effect:number, now:number, mobile:boolean, panelRatio:number)=>void; dispose:()=>void };
 
 function makeLens(canvas:HTMLCanvasElement): Lens | null {
   const gl = canvas.getContext('webgl', { alpha:false, antialias:false, depth:false, stencil:false, powerPreference:'low-power' });
@@ -43,16 +43,17 @@ function makeLens(canvas:HTMLCanvasElement): Lens | null {
   const v2=(n:string,x:number,y:number)=>gl.uniform2f(location(n),x,y);
   i('uTex',0);v2('uCenter',.5,.5);gl.uniform3f(location('uBlueColor'),0,.52,.83);
   // The lens settings derive from the credited upstream glass carousel.
-  const constants:Record<string,number>={uShape:0,uSquareRound:0,uZoom:0.04,uBlur:0,uGlow:4.2,uWhiteGlow:.24,uNovaSize:12,uBlueRing:3.4,uRingRadius:.49,uRingWidth:.014,uShimmerFreq:12,uShimmerSpeed:3.5,uShimmerDepth:.12,uRimStart:.578,uRimTangential:.42,uRimInward:0,uRimFreq1:2,uRimFreq2:1,uRimLine:1.1,uRimLinePos:.488,uRimLineWidth:.003,uVignette:0,uVignetteSize:.3};
+  const constants:Record<string,number>={uShape:0,uSquareRound:0,uZoom:0.015,uBlur:0,uGlow:1.8,uWhiteGlow:.08,uNovaSize:12,uBlueRing:1.15,uRingRadius:.49,uRingWidth:.014,uShimmerFreq:12,uShimmerSpeed:3.5,uShimmerDepth:.12,uRimStart:.578,uRimTangential:.12,uRimInward:0,uRimFreq1:2,uRimFreq2:1,uRimLine:.55,uRimLinePos:.488,uRimLineWidth:.003,uVignette:0,uVignetteSize:.3};
   Object.entries(constants).forEach(([n,v])=>f(n,v));
   return {
-    draw(input,effect,now,mobile){
+    draw(input,effect,now,mobile,panelRatio){
       if(gl.isContextLost())return;
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,input);
       v2('uRes',canvas.width,canvas.height);f('uAspect',canvas.width/canvas.height);
-      f('uSizeX',mobile?.49:.565);f('uSizeY',mobile?.72:1);
-      f('uRotation',65*Math.PI/180);f('uDispersion',mobile?7:11);
+      // Keep the refractive rim around the square art rather than washing out the row.
+      f('uSizeX',panelRatio*.57);f('uSizeY',panelRatio*.76);
+      f('uRotation',65*Math.PI/180);f('uDispersion',mobile?1.8:3.0);
       f('uShimmer',mobile?0:1);f('uTime',now/1000);f('uEffect',effect);
       i('uSamples',mobile?5:10);
       gl.drawArrays(gl.TRIANGLES,0,6);
@@ -69,7 +70,7 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
   mount.append(flat,output);
   const ctx=flat.getContext('2d',{alpha:false});
   if(!ctx){flat.remove();output.remove();throw new Error('Canvas 2D unavailable');}
-  const textures=projects.map(makeProjectTexture);
+  const textures=projects.map(project => makeProjectTexture(project, () => queue()));
   let lens:Lens|null=null;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   let preferReduced=reduced.matches;
@@ -99,8 +100,8 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
     scale=Math.min(devicePixelRatio||1,mobile?1.25:1.5,Math.sqrt(1350000/(W*H)));
     flat.width=output.width=Math.max(1,Math.round(W*scale));
     flat.height=output.height=Math.max(1,Math.round(H*scale));
-    panelW=Math.min(W*(mobile?.81:.60),780,(H-24)*ASPECT);
-    panelH=panelW/ASPECT;step=panelW+(mobile?12:18);queue();
+    panelW=Math.min(W*(mobile?.78:.32),440,H-70);
+    panelH=panelW/ASPECT;step=panelW+(mobile?10:14);queue();
   }
   function draw(now:number){
     if(!ctx)return;
@@ -118,16 +119,16 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
       let y=H/2+(1-ease)*H*.32;
       let alpha=ease;
       if(focus>.001){
-        if(active){w*=1+focus*Math.min(.24,(W-20)/panelW-1);h=w/ASPECT;x+= (W/2-x)*focus;}
+        if(active){w*=1+focus*Math.max(0,Math.min(.24,(W-20)/panelW-1,(H-18)/panelH-1));h=w/ASPECT;x+= (W/2-x)*focus;}
         else{y+=focus*H*.85;alpha*=1-focus;}
       }
       if(x+w/2<0||x-w/2>W||alpha<.001)continue;
       ctx.globalAlpha=alpha;
-      ctx.save();ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,mobile?7:11);ctx.clip();
+      ctx.save();ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,mobile?8:12);ctx.clip();
       ctx.drawImage(textures[wrap(n,N)],x-w/2,y-h/2,w,h);ctx.restore();
       ctx.globalAlpha=1;
     }
-    if(lens&&!preferReduced)lens.draw(flat,(1-focus)*ease,now,mobile);
+    if(lens&&!preferReduced)lens.draw(flat,(1-focus)*ease,now,mobile,panelH/H);
   }
   function tick(now:number){
     frame=0;if(!visible||destroyed)return;

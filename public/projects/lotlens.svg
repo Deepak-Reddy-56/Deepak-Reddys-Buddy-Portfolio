@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960" role="img" aria-label="LotLens, a manufacturing defect investigation project">
+<defs>
+<linearGradient id="bg" x2=".8" y2="1"><stop stop-color="#f8f6f2"/><stop offset="1" stop-color="#e8e3dd"/></linearGradient>
+<linearGradient id="paper" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e8e6df"/></linearGradient>
+<linearGradient id="metal" x2="1" y2="1"><stop stop-color="#b2b8b0"/><stop offset=".5" stop-color="#454c47"/><stop offset="1" stop-color="#262e29"/></linearGradient>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#463e34" flood-opacity=".20"/></filter>
+</defs>
+<rect width="960" height="960" fill="url(#bg)"/>
+<rect x="117" y="110" width="726" height="745" rx="80" fill="#f7f4ef" stroke="#fff" stroke-width="2" filter="url(#shadow)"/>
+<g transform="translate(246 196) rotate(-9 195 240)" filter="url(#shadow)">
+<rect width="392" height="466" rx="22" fill="url(#paper)"/>
+<rect x="38" y="42" width="200" height="18" rx="6" fill="#696e61"/>
+<text x="38" y="101" font-family="Arial,sans-serif" font-size="20" fill="#7b8175">LOT INSPECTION</text>
+<g fill="#b9c1ad"><rect x="38" y="140" width="290" height="16" rx="7"/><rect x="38" y="186" width="220" height="16" rx="7"/><rect x="38" y="232" width="275" height="16" rx="7"/><rect x="38" y="278" width="250" height="16" rx="7"/></g>
+<rect x="38" y="327" width="316" height="90" rx="12" fill="#e4e7de"/>
+<circle cx="83" cy="371" r="15" fill="#9aab87"/><path d="m76 371 5 5 10-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+<text x="112" y="378" font-family="Arial,sans-serif" font-size="18" fill="#66725d">Evidence linked</text>
+</g>
+<g transform="translate(554 405) rotate(-32)" filter="url(#shadow)">
+<rect x="-24" y="122" width="48" height="199" rx="23" fill="url(#metal)"/>
+<circle r="146" fill="#b0bd9d" fill-opacity=".32" stroke="url(#metal)" stroke-width="28"/>
+<circle r="128" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="5"/>
+<path d="M-87 -77 Q-44 -120 17 -117" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="9" stroke-linecap="round"/>
+</g>
+<g fill="none" stroke="#7d896e" stroke-width="5"><circle cx="192" cy="766" r="21"/><path d="m207 781 15 15" stroke-linecap="round"/></g>
+<text x="245" y="777" font-family="Arial,sans-serif" font-size="36" fill="#333632">LotLens</text>
+</svg>
