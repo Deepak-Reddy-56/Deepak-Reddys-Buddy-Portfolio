@@ -1,5 +1,5 @@
 import type { Line } from '../../content/dialogue';
-import { useBuddyQuip } from '../../features/buddy/buddyQuip';
+import { useBuddyQuip, useHeroIntroCaption } from '../../features/buddy/buddyQuip';
 import { SpokenLine } from '../ui/SpokenLine';
 import { TwoTone } from '../ui/TwoTone';
 import styles from './BuddySeat.module.css';
@@ -28,6 +28,9 @@ type BuddySeatProps = {
  */
 export function BuddySeat({ seat, size, line, className, spoken = false }: BuddySeatProps) {
   const quip = useBuddyQuip(seat);
+  const introCaption = useHeroIntroCaption();
+  const heroMode = introCaption === 'speaking' ? 'voice'
+    : introCaption === 'idle' ? 'timed' : introCaption;
   return (
     <figure className={[styles.seat, styles[size], className].filter(Boolean).join(' ')} data-buddy-seat={seat}>
       {/* Reserved space only: the one live Buddy (BuddyStage) is positioned over it. */}
@@ -38,6 +41,9 @@ export function BuddySeat({ seat, size, line, className, spoken = false }: Buddy
         {quip ? (
           // Something he's saying right now (outfit change, "you're back"…): darkens word by word with his voice.
           <SpokenLine key={'quip-' + quip.key} line={quip.line} mode="voice" className={styles.line} />
+        ) : seat === 'hero' && spoken ? (
+          // One caption and one stable key for the final joke and resting hero.
+          <SpokenLine key="hero-caption" line={line} mode={heroMode} className={styles.line} />
         ) : spoken ? (
           <SpokenLine key={line.lead + '|' + (line.rest ?? '')} line={line} mode="timed" className={styles.line} />
         ) : (

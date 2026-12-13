@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type CSSProperties } from 'react';
+import { Fragment, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { Line } from '../../content/dialogue';
 import { buddyVoice } from '../../lib/voice/voice';
 import styles from './SpokenLine.module.css';
@@ -10,7 +10,7 @@ type SpokenLineProps = {
    * timed: the same reveal at a steady reading pace, starting when the enclosing
    *        Buddy seat becomes active (for lines without a recording).
    */
-  mode: 'voice' | 'timed';
+  mode: 'voice' | 'timed' | 'pending' | 'complete';
   className?: string;
 };
 
@@ -26,7 +26,7 @@ export function SpokenLine({ line, mode, className }: SpokenLineProps) {
   const words = [line.lead, line.rest].filter(Boolean).join(' ').split(' ');
   const leadCount = line.lead.split(' ').length;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = ref.current;
     if (!root) return;
     const spans = Array.from(root.querySelectorAll<HTMLElement>('[data-spoken-word]'));
@@ -41,6 +41,13 @@ export function SpokenLine({ line, mode, className }: SpokenLineProps) {
     const paint = (p: number) => spans.forEach((span, i) => span.toggleAttribute('data-said', p > starts[i] + 0.01));
     let raf = 0;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // The hero's intro caption waits for speech and stays fully revealed
+    // after completion. Neither state starts an arrival animation.
+    if (mode === 'pending' || mode === 'complete') {
+      paint(mode === 'complete' ? 1 : 0);
+      return;
+    }
 
     if (mode === 'voice') {
       let started = false;

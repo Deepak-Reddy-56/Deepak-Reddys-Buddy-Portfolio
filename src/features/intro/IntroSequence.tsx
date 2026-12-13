@@ -175,6 +175,8 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
       finished.current = true;
       buddyVoice.cancel();
       buddySpeech.set(null);
+      // Skip and visual fallback also leave a stable, readable hero caption.
+      buddyQuip.setHeroIntroCaption('complete');
       settleImmediately(buddyHost.view);
       setIntroState(null);
       onFinish(reason);
@@ -191,6 +193,8 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
     showDetails(false);
     // Explicit replay replaces any old seat quip before the intro owns speech.
     buddyVoice.cancel();
+    buddyQuip.clear();
+    buddyQuip.setHeroIntroCaption('pending');
     buddySpeech.set(null);
     buddyHost.view?.setConcealed(true);
     setIntroState('playing');
@@ -312,9 +316,10 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
       expression = 'happy';
       await wait(250);
       if (finished.current) return;
-      buddyQuip.say('hero', quips.settle.caption);
+      buddyQuip.setHeroIntroCaption('speaking');
       await buddyVoice.playLine(quipLine(quips.settle));
       if (finished.current) return;
+      buddyQuip.setHeroIntroCaption('complete');
       await wait(800);
       finish('done');
     };

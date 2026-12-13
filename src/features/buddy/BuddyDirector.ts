@@ -114,6 +114,9 @@ export class BuddyDirector {
       // from stale state (e.g. a seat further down the page before a replay).
       if (wasDormant && !this.dormant) {
         this.snapToScroll();
+        // Adopt the seat already activated by the intro instead of clearing
+        // and reactivating it during the first scroll-settle frame.
+        this.activeSeat = this.seatElementActive() ?? this.activeSeat;
         this.personality.onSeat(this.activeSeat); // the "linger" clock starts once the visit really begins
       }
       this.wake();
