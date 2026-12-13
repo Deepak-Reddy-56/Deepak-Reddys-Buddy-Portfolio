@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type CSSProperties } from 'react';
 import { projects } from '../../content/projects';
 import { getSection } from '../../content/sections';
 import { BuddySeat } from '../../components/buddy/BuddySeat';
@@ -7,7 +7,7 @@ import { Icon } from '../../components/ui/Icon';
 import { TwoTone } from '../../components/ui/TwoTone';
 import { dialogue } from '../../content/dialogue';
 import { createGlassGallery } from '../../features/projects/glassGallery';
-import { projectTileUrl } from '../../features/projects/projectTextures';
+import { projectTileUrl, projectTileCrop } from '../../features/projects/projectTextures';
 import section from './section.module.css';
 import styles from './WorkSection.module.css';
 
@@ -23,6 +23,7 @@ export function WorkSection() {
   const mount=useRef<HTMLDivElement>(null);
   const engine=useRef<ReturnType<typeof createGlassGallery>|null>(null);
   const active=projects[index];
+  const crop=projectTileCrop(active);
 
   useEffect(()=>{
     const el=mount.current;if(!el)return;
@@ -81,9 +82,10 @@ export function WorkSection() {
           <div ref={mount} className={styles.mount} tabIndex={0} onKeyDown={keyboard}
             aria-label="Project gallery. Drag or swipe, use left and right arrows, Enter to focus, Escape to close."/>
           {(mode==='pending'||mode==='dom')&&(
-            <div className={styles.fallback} aria-hidden="true" data-fallback-focused={focused?'true':undefined}>
+            <div key={active.slug} className={styles.fallback} aria-hidden="true" data-fallback-focused={focused?'true':undefined}
+              style={{'--crop-top':crop.y*100+'%','--crop-right':(1-crop.x-crop.w)*100+'%','--crop-bottom':(1-crop.y-crop.h)*100+'%','--crop-left':crop.x*100+'%'} as CSSProperties}>
               <span>{active.name}</span>
-              <img key={active.slug} src={projectTileUrl(active)} alt="" draggable={false} onError={event=>{event.currentTarget.style.visibility='hidden';}} />
+              <img key={active.slug} src={projectTileUrl(active)} alt="" draggable={false} onLoad={event=>{event.currentTarget.parentElement?.setAttribute('data-loaded','');}} onError={event=>{event.currentTarget.style.visibility='hidden';}} />
             </div>
           )}
           <button type="button" className={styles.focus} onClick={toggle} aria-pressed={focused}>

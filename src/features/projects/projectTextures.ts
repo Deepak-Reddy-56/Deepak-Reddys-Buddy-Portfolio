@@ -1,35 +1,61 @@
 import type { Project } from '../../content/projects';
 
-/** Artwork lives in public/projects. Keep the approved squares intact. */
+/** Crop the actual inner card out of the approved image without changing
+ * the original artwork. Coordinates are fractions of the source image. */
+export function projectTileCrop(project: Project) {
+  return project.slug === 'lotlens'
+    ? { x: 117/960, y: 110/960, w: 726/960, h: 745/960, radius: .110 }
+    : { x: .121, y: .112, w: .758, h: .780, radius: .108 };
+}
+
 export function projectTileUrl(project: Project): string {
   return import.meta.env.BASE_URL + 'projects/' + project.slug + (project.slug === 'lotlens' ? '.svg' : '.webp');
 }
 
-/** A synchronous canvas placeholder keeps the row functional while the
- * image decodes (and on load failure). The loaded square is never stretched. */
+const SIZE = 960;
+const FACE_WIDTH = 790;
+
+/** The outer photograph's background is discarded, not painted over.
+ * Render the real rounded card with a clean transparent margin and shadow. */
 export function makeProjectTexture(project: Project, onReady: () => void): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 960;
+  canvas.width = canvas.height = SIZE;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#f3efea';
-  ctx.fillRect(0, 0, 960, 960);
-  ctx.fillStyle = '#34322f';
-  ctx.textAlign = 'center';
-  ctx.font = '500 48px Arial, sans-serif';
-  ctx.fillText(project.name, 480, 500, 860);
+  const crop = projectTileCrop(project);
+  const w = FACE_WIDTH, h = w * crop.h / crop.w;
+  const x = (SIZE - w) / 2, y = (SIZE - h) / 2 - 8;
+  const radius = w * crop.radius;
 
+  const draw = (img?: HTMLImageElement) => {
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    ctx.save();
+    ctx.shadowColor = 'rgba(37, 31, 24, .21)';
+    ctx.shadowBlur = 33;
+    ctx.shadowOffsetY = 19;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fillStyle = '#f5f1ed';
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.clip();
+    if(img) {
+      ctx.drawImage(img, crop.x*img.naturalWidth, crop.y*img.naturalHeight,
+        crop.w*img.naturalWidth, crop.h*img.naturalHeight, x, y, w, h);
+    } else {
+      ctx.fillStyle = '#34322f';
+      ctx.textAlign = 'center';
+      ctx.font = '500 44px Arial, sans-serif';
+      ctx.fillText(project.name, SIZE/2, SIZE/2, w-48);
+    }
+    ctx.restore();
+  };
+  draw();
   const img = new Image();
   img.decoding = 'async';
-  img.onload = () => {
-    ctx.clearRect(0, 0, 960, 960);
-    ctx.fillStyle = '#f3efea';
-    ctx.fillRect(0, 0, 960, 960);
-    const size = Math.min(960 / img.naturalWidth, 960 / img.naturalHeight);
-    const w = img.naturalWidth * size;
-    const h = img.naturalHeight * size;
-    ctx.drawImage(img, (960 - w) / 2, (960 - h) / 2, w, h);
-    onReady();
-  };
+  img.onload = () => { draw(img); onReady(); };
   img.src = projectTileUrl(project);
   return canvas;
 }

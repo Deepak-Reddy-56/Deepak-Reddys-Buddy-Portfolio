@@ -9,7 +9,7 @@ const ASPECT = 1;
 
 type Events = { onActive:(index:number)=>void; onFocus:(open:boolean)=>void; onMode:(mode:'glass'|'flat')=>void };
 type TileRect = { x:number; y:number; size:number };
-type Lens = { draw:(input:HTMLCanvasElement, effect:number, now:number, mobile:boolean, tile:TileRect, wobble:number)=>void; dispose:()=>void };
+type Lens = { draw:(input:HTMLCanvasElement, effect:number, tile:TileRect, wobble:number)=>void; dispose:()=>void };
 
 function makeLens(canvas:HTMLCanvasElement): Lens | null {
   const gl = canvas.getContext('webgl', { alpha:false, antialias:false, depth:false, stencil:false, powerPreference:'low-power' });
@@ -44,17 +44,15 @@ function makeLens(canvas:HTMLCanvasElement): Lens | null {
   const v2=(n:string,x:number,y:number)=>gl.uniform2f(location(n),x,y);
   i('uTex',0);
   return {
-    draw(input,effect,now,mobile,tile,wobble){
+    draw(input,effect,tile,wobble){
       if(gl.isContextLost())return;
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,input);
       f('uAspect',canvas.width/canvas.height);
       v2('uCenter',tile.x/input.clientWidth,1-tile.y/input.clientHeight);
       f('uTileHalf',tile.size*.5/input.clientHeight);
-      f('uTime',now/1000);
       f('uEffect',effect);
       f('uWobble',wobble);
-      f('uDispersion',mobile?.65:1);
       gl.drawArrays(gl.TRIANGLES,0,6);
     },
     dispose(){gl.deleteTexture(texture);gl.deleteBuffer(buffer);gl.deleteProgram(program!);}
@@ -101,9 +99,9 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
     flat.width=output.width=Math.max(1,Math.round(W*scale));
     flat.height=output.height=Math.max(1,Math.round(H*scale));
     panelW=Math.min(W*(mobile?.78:.32),440,H-70);
-    panelH=panelW/ASPECT;step=panelW+(mobile?10:14);queue();
+    panelH=panelW/ASPECT;step=panelW*.94+(mobile?8:12);queue();
   }
-  function draw(now:number){
+  function draw(){
     if(!ctx)return;
     ctx.setTransform(scale,0,0,scale,0,0);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);
     const centre=Math.round(current);
@@ -126,11 +124,21 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
       if(x+w/2<0||x-w/2>W||alpha<.001)continue;
       if(active)activeTile={x,y,size:w};
       ctx.globalAlpha=alpha;
-      ctx.save();ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,mobile?8:12);ctx.clip();
-      ctx.drawImage(textures[wrap(n,N)],x-w/2,y-h/2,w,h);ctx.restore();
+      ctx.save();
+      // Canvas-only devices retain a small elastic shear instead of losing
+      // the effect altogether. Reduced-motion users get still cards.
+      if(active&&!lens&&!preferReduced){
+        const bend=wobble*(1-focus);
+        ctx.translate(x,y);
+        ctx.transform(1+.018*Math.abs(bend),-.035*bend,.065*bend,1-.025*Math.abs(bend),0,0);
+        ctx.drawImage(textures[wrap(n,N)],-w/2,-h/2,w,h);
+      }else{
+        ctx.drawImage(textures[wrap(n,N)],x-w/2,y-h/2,w,h);
+      }
+      ctx.restore();
       ctx.globalAlpha=1;
     }
-    if(lens&&!preferReduced&&activeTile)lens.draw(flat,(1-focus)*ease,now,mobile,activeTile,wobble);
+    if(lens&&!preferReduced&&activeTile)lens.draw(flat,(1-focus)*ease,activeTile,wobble);
   }
   function tick(now:number){
     frame=0;if(!visible||destroyed)return;
@@ -149,8 +157,8 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
     const drive=preferReduced?0:clamp((current-oldCurrent)*15/Math.max(k,.1),-1,1);
     const substeps=Math.max(1,Math.ceil(k)),h=k/substeps;
     for(let i=0;i<substeps;i++){
-      wobbleVelocity+=(drive*.62-wobble)*.17*h;
-      wobbleVelocity*=Math.pow(.81,h);
+      wobbleVelocity+=(drive*.83-wobble)*.135*h;
+      wobbleVelocity*=Math.pow(.87,h);
       wobble+=wobbleVelocity*h;
     }
     wobble=clamp(wobble,-1,1);
@@ -161,7 +169,7 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
     const index=wrap(Math.round(current),N);
     if(index!==lastActive){lastActive=index;events.onActive(index);}
     if(pendingFocus!==null&&Math.abs(current-pendingFocus)<.012){current=pendingFocus;setFocus(true);}
-    draw(now);
+    draw();
     if(drag?.started||wheelTimer||velocity!==0||Math.abs(current-target)>.001||Math.abs(Number(focused)-focus)>.001||entry<1||energy>.003||Math.abs(wobble)>.001||Math.abs(wobbleVelocity)>.001)queue();
     else last=0;
   }
