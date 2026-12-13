@@ -1,185 +1,61 @@
-// Adapted from Yousuf Soomro's MIT-licensed liquid-glass-carousel.
-// Upstream commit 6d770c9fec06c277f0494e7640dbaa7794ed6c9f. See THIRD_PARTY_LICENSES/liquid-glass-carousel.txt.
-#define PI 3.14159265
-      precision highp float;
-      varying vec2 vUv;
-      uniform sampler2D uTex;
-      uniform vec2  uRes;
-      uniform vec2  uCenter;
-      uniform float uSizeX;         // half-width (height-fraction units)
-      uniform float uSizeY;         // half-height (height-fraction units)
-      uniform float uAspect;        // W/H
-      uniform float uZoom;
-      uniform float uDispersion;
-      uniform float uBlur;
-      uniform float uGlow;
-      uniform float uWhiteGlow;
-      uniform float uNovaSize;
-      uniform float uBlueRing;
-      uniform float uRingRadius;
-      uniform float uRingWidth;
-      uniform float uShimmer;
-      uniform float uShimmerFreq;
-      uniform float uShimmerSpeed;
-      uniform float uShimmerDepth;
-      uniform float uTime;
-      uniform float uRimStart;
-      uniform float uRimTangential;
-      uniform float uRimInward;
-      uniform float uRimFreq1;
-      uniform float uRimFreq2;
-      uniform vec3  uBlueColor;
-      uniform float uRimLine;
-      uniform float uRimLinePos;
-      uniform float uRimLineWidth;
-      uniform float uVignette;     // overall vignette strength (0 = off)
-      uniform float uVignetteSize; // radius where vignette begins
-      uniform float uShape;        // 0 = circle, 1 = square
-      uniform float uSquareRound;  // corner rounding for square (0..1)
-      uniform float uRotation;     // lens rotation in radians
-      uniform int   uSamples;
-      uniform float uEffect;
+// Rounded-box distance adapted from the MIT-licensed liquid-glass-carousel.
+// Original attribution: THIRD_PARTY_LICENSES/liquid-glass-carousel.txt.
+// This pass is deliberately bounded by the active artwork's physical card.
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uCenter;
+uniform float uAspect;
+uniform float uTileHalf;
+uniform float uTime;
+uniform float uEffect;
+uniform float uWobble;
+uniform float uDispersion;
 
-      const int MAX_SAMPLES = 16;
+float sdRoundBox(vec2 p, vec2 b, float r){
+  vec2 q=abs(p)-b+r;
+  return min(max(q.x,q.y),0.0)+length(max(q,0.0))-r;
+}
+vec2 screenUV(vec2 p){return uCenter+vec2(p.x/uAspect,p.y)*uTileHalf;}
+// Keep all refracted samples inside the same square artwork, including at
+// the corners, so another project can never leak into the glass.
+vec2 sampleUV(vec2 p){return screenUV(clamp(p,vec2(-.985),vec2(.985)));}
 
-      // rounded-box signed distance (negative inside)
-      float sdRoundBox(vec2 p, vec2 b, float r){
-        vec2 q = abs(p) - b + r;
-        return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
-      }
+void main(){
+  vec3 original=texture2D(uTex,vUv).rgb;
+  if(uEffect<.001||uTileHalf<.0001){gl_FragColor=vec4(original,1.);return;}
+  vec2 p=(vUv-uCenter)*vec2(uAspect,1.)/uTileHalf;
+  // Generated artwork has a physical rounded card inset inside its square
+  // background: x approximately 12%–88%, y approximately 11%–89%.
+  vec2 q=p-vec2(0.,-.005);
+  float hard=sdRoundBox(q,vec2(.757,.778),.155);
+  if(hard>=0.){gl_FragColor=vec4(original,1.);return;}
 
-      // Evaluate the disc lens centered at 'center' (screen-UV). Returns the
-      // lensed color; 'outA' = how opaque this lens is here (0 outside disc).
-      vec3 discLens(vec2 center, float aspectCorrect, out float outA) {
-        // local coords, aspect-corrected so x/y are in the same screen units
-        vec2 p = (vUv - center);
-        p.x *= aspectCorrect;
-        // rotate local space so the rect + all internals spin together
-        float ca = cos(uRotation), sa = sin(uRotation);
-        p = mat2(ca, -sa, sa, ca) * p;
-        vec2 halfSize = vec2(uSizeX, uSizeY);
-        // elliptical distance: 0 center .. 1 boundary
-        float dist = length(p / halfSize);
-        outA = 0.0;
-
-        // mask shape: ellipse OR rounded rect, drives the cutoff.
-        // maskND: 0 inside .. 1 at the shape boundary (>1 outside).
-        float maskND;
-        if (uShape > 0.5) {
-          float corner = min(uSizeX, uSizeY) * clamp(uSquareRound, 0.0, 1.0);
-          float sd = sdRoundBox(p, halfSize, corner);
-          maskND = 1.0 + sd / min(uSizeX, uSizeY);
-        } else {
-          maskND = dist;
-        }
-        if (maskND > 1.0) return vec3(0.0);
-
-        // shapeND: 0 center .. 1 boundary, following the chosen shape. Used by
-        // nova / ring / border so they take the SAME shape.
-        float shapeND = clamp(maskND, 0.0, 1.0);
-
-        // deflection uses the elliptical radial nd so it bends smoothly from
-        // the center even when the boundary is rectangular
-        float nd = clamp(dist, 0.0, 1.0);
-        vec2  offset = vUv - center;
-        vec2  radialDir = normalize(offset + 1e-6);
-        vec2  tangentDir = vec2(-radialDir.y, radialDir.x);
-        // angle measured in ROTATED local space so the rim wave/shimmer spin too
-        float angle = atan(p.y, p.x);
-
-        // inward pull + fluid rim waves
-        float pull = uZoom * 0.30 * (nd * nd);
-        float rimStrength = smoothstep(uRimStart, 1.0, nd);
-        float fluidWave = sin(angle * uRimFreq1) * 0.55 + sin(angle * uRimFreq2) * 0.25;
-        float rScreen = (uSizeX + uSizeY) * 0.5;
-        vec2  rimOff = tangentDir * fluidWave * rimStrength * rScreen * uRimTangential;
-        vec2  rimPull = -radialDir * rimStrength * rScreen * uRimInward;
-
-        vec2 baseUV = center + offset * (1.0 - pull) + rimOff + rimPull;
-
-        // chromatic dispersion (weighted multi-sample, per-channel normalized)
-        float rimMask = smoothstep(0.55, 1.0, nd);
-        vec2  dispDir = offset * uDispersion * 0.004 * rimMask;
-        int N = uSamples;
-        if (N < 2) N = 2;
-        if (N > MAX_SAMPLES) N = MAX_SAMPLES;
-        vec3 col = vec3(0.0);
-        vec3 caW = vec3(0.0);
-        for (int i = 0; i < MAX_SAMPLES; i++) {
-          if (i >= N) break;
-          float t = float(i) / float(N - 1);
-          vec2 sUV = baseUV + dispDir * (t - 0.5);
-          vec3 s = texture2D(uTex, sUV).rgb;
-          vec3 w = vec3(
-            exp(-pow((t - 0.00) / 0.38, 2.0)),
-            exp(-pow((t - 0.50) / 0.38, 2.0)),
-            exp(-pow((t - 1.00) / 0.38, 2.0))
-          );
-          col += s * w;
-          caW += w;
-        }
-        col /= max(caW, vec3(0.001));
-
-        // optional blur near the rim
-        float blurFade = 1.0 - smoothstep(0.72, 0.98, nd);
-        if (uBlur > 0.01 && blurFade > 0.01) {
-          vec2 blurRad = vec2(uBlur) / uRes * blurFade;
-          vec3 bcol = vec3(0.0);
-          float btw = 0.0;
-          for (float a = 0.0; a < PI * 2.0; a += PI * 2.0 / 6.0) {
-            for (float rr = 0.4; rr <= 1.001; rr += 0.3) {
-              vec2 o = vec2(cos(a), sin(a)) * blurRad * rr;
-              float w = 1.0 - rr * 0.38;
-              bcol += texture2D(uTex, baseUV + o).rgb * w;
-              btw += w;
-            }
-          }
-          col = mix(bcol / btw, col, rimMask);
-        }
-
-        // glassy darkening toward center
-        col *= mix(0.91, 1.0, smoothstep(0.0, 0.38, shapeND));
-
-        // white nova glow at center
-        float r2 = shapeND * shapeND * 0.25;
-        float gs = max(uNovaSize * uGlow * 0.003, 0.004);
-        float nova = exp(-r2 / gs) + exp(-r2 / (gs * 7.0)) * 0.18;
-        nova *= uWhiteGlow * (uGlow / 17.0) * 1.15;
-        col += vec3(nova);
-
-        // blue ring + aura
-        float dC = shapeND * 0.5;
-        float tR = clamp(uRingRadius, 0.1, 0.49);
-        float rW = max(uRingWidth, 0.003);
-        float ring = exp(-pow((dC - tR) / rW, 2.0));
-        ring *= uBlueRing * (uGlow / 17.0) * 1.8;
-        if (uShimmer > 0.5) ring *= sin(angle * uShimmerFreq + uTime * uShimmerSpeed) * uShimmerDepth + (1.0 - uShimmerDepth);
-        float ringAura = exp(-pow((dC - tR) / (rW * 6.0), 2.0)) * 0.28 * uBlueRing * (uGlow / 17.0);
-        col += uBlueColor * (ring + ringAura);
-        // bright border line
-        col += vec3(exp(-pow((dC - uRimLinePos) / max(uRimLineWidth, 0.0001), 2.0)) * uRimLine);
-
-        // lens alpha: solid inside, soft falloff at the very edge
-        outA = 1.0 - smoothstep(0.93, 1.0, maskND);
-        return col;
-      }
-
-      void main(){
-        vec3 base = texture2D(uTex, vUv).rgb;  // carousel, untouched
-        vec3 outc = base;
-
-        float a = 0.0;
-        vec3 c = discLens(uCenter, uAspect, a);
-        outc = mix(outc, c, a * uEffect);
-
-        // overall vignette: darken toward screen corners (aspect-correct)
-        if (uVignette > 0.001) {
-          vec2 vc = vUv - 0.5;
-          vc.x *= uAspect;
-          float d = length(vc) / max(uVignetteSize, 0.0001);
-          float vig = 1.0 - uVignette * smoothstep(0.5, 1.0, d);
-          outc *= clamp(vig, 0.0, 1.0);
-        }
-
-        gl_FragColor = vec4(outc, 1.0);
-      }
+  float a=atan(q.y,q.x+.00001);
+  float bend=uWobble*(.019*sin(2.*a+uTime*3.)+.012*sin(3.*a-uTime*2.4));
+  vec2 jelly=q+vec2(q.y*q.y*uWobble*.025, q.x*uWobble*.022);
+  // The moving inner rim has a hard stationary outer boundary.
+  float d=sdRoundBox(jelly,vec2(.725,.744),.150)+bend;
+  float mask=1.-smoothstep(-.015,0.,hard);
+  float rim=exp(-pow((d+.028)/.043,2.));
+  float shoulder=exp(-pow((d+.087)/.072,2.));
+  vec2 normal=normalize(vec2(
+    sdRoundBox(jelly+vec2(.003,0.),vec2(.725,.744),.150)-sdRoundBox(jelly-vec2(.003,0.),vec2(.725,.744),.150),
+    sdRoundBox(jelly+vec2(0.,.003),vec2(.725,.744),.150)-sdRoundBox(jelly-vec2(0.,.003),vec2(.725,.744),.150)
+  )+vec2(.00001));
+  // The central image stays sharp; only the narrow edge bends like glass.
+  vec2 displaced=p-normal*(.023*rim+.016*shoulder)
+    +vec2(uWobble*.012*sin(q.y*5.),uWobble*.008*sin(q.x*5.))*shoulder;
+  vec2 split=normal*.0035*uDispersion*rim;
+  vec3 glass=vec3(texture2D(uTex,sampleUV(displaced+split)).r,
+                  texture2D(uTex,sampleUV(displaced)).g,
+                  texture2D(uTex,sampleUV(displaced-split)).b);
+  float light=dot(normal,normalize(vec2(-.65,.76)));
+  // A thin directional specular edge and a softer opposing inner shadow.
+  float spec=pow(max(light,0.),2.)*rim*.29;
+  float shade=pow(max(-light,0.),2.)*shoulder*.105;
+  float glint=exp(-pow((d+.006)/.009,2.))*(.12+.12*max(light,0.));
+  glass=glass*(1.-shade)+vec3(spec+glint);
+  glass+=vec3(.005,.012,.017)*rim;
+  gl_FragColor=vec4(mix(original,clamp(glass,0.,1.),mask*uEffect),1.);
+}

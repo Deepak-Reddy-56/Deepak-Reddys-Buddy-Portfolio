@@ -8,7 +8,8 @@ const N = projects.length;
 const ASPECT = 1;
 
 type Events = { onActive:(index:number)=>void; onFocus:(open:boolean)=>void; onMode:(mode:'glass'|'flat')=>void };
-type Lens = { draw:(input:HTMLCanvasElement, effect:number, now:number, mobile:boolean, panelRatio:number)=>void; dispose:()=>void };
+type TileRect = { x:number; y:number; size:number };
+type Lens = { draw:(input:HTMLCanvasElement, effect:number, now:number, mobile:boolean, tile:TileRect, wobble:number)=>void; dispose:()=>void };
 
 function makeLens(canvas:HTMLCanvasElement): Lens | null {
   const gl = canvas.getContext('webgl', { alpha:false, antialias:false, depth:false, stencil:false, powerPreference:'low-power' });
@@ -41,21 +42,19 @@ function makeLens(canvas:HTMLCanvasElement): Lens | null {
   const f=(n:string,v:number)=>gl.uniform1f(location(n),v);
   const i=(n:string,v:number)=>gl.uniform1i(location(n),v);
   const v2=(n:string,x:number,y:number)=>gl.uniform2f(location(n),x,y);
-  i('uTex',0);v2('uCenter',.5,.5);gl.uniform3f(location('uBlueColor'),0,.52,.83);
-  // The lens settings derive from the credited upstream glass carousel.
-  const constants:Record<string,number>={uShape:0,uSquareRound:0,uZoom:0.015,uBlur:0,uGlow:1.8,uWhiteGlow:.08,uNovaSize:12,uBlueRing:1.15,uRingRadius:.49,uRingWidth:.014,uShimmerFreq:12,uShimmerSpeed:3.5,uShimmerDepth:.12,uRimStart:.578,uRimTangential:.12,uRimInward:0,uRimFreq1:2,uRimFreq2:1,uRimLine:.55,uRimLinePos:.488,uRimLineWidth:.003,uVignette:0,uVignetteSize:.3};
-  Object.entries(constants).forEach(([n,v])=>f(n,v));
+  i('uTex',0);
   return {
-    draw(input,effect,now,mobile,panelRatio){
+    draw(input,effect,now,mobile,tile,wobble){
       if(gl.isContextLost())return;
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,input);
-      v2('uRes',canvas.width,canvas.height);f('uAspect',canvas.width/canvas.height);
-      // Keep the refractive rim around the square art rather than washing out the row.
-      f('uSizeX',panelRatio*.57);f('uSizeY',panelRatio*.76);
-      f('uRotation',65*Math.PI/180);f('uDispersion',mobile?1.8:3.0);
-      f('uShimmer',mobile?0:1);f('uTime',now/1000);f('uEffect',effect);
-      i('uSamples',mobile?5:10);
+      f('uAspect',canvas.width/canvas.height);
+      v2('uCenter',tile.x/input.clientWidth,1-tile.y/input.clientHeight);
+      f('uTileHalf',tile.size*.5/input.clientHeight);
+      f('uTime',now/1000);
+      f('uEffect',effect);
+      f('uWobble',wobble);
+      f('uDispersion',mobile?.65:1);
       gl.drawArrays(gl.TRIANGLES,0,6);
     },
     dispose(){gl.deleteTexture(texture);gl.deleteBuffer(buffer);gl.deleteProgram(program!);}
@@ -85,6 +84,7 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
   let W=1,H=1,scale=1,panelW=1,panelH=1,step=1,mobile=false;
   let current=0,target=0,velocity=0,energy=0,focus=0,focused=false,pendingFocus:number|null=null;
   let firstEntry=true, entry=0, lastActive=-1, frame=0,last=0, visible=false,destroyed=false;
+  let wobble=0,wobbleVelocity=0;
   let wheelTimer=0, drag:{id:number,x:number,y:number,lastX:number,lastT:number,v:number,started:boolean,start:number}|null=null;
   let suppressClick=false;
   const queue=()=>{if(!frame&&visible&&!destroyed)frame=requestAnimationFrame(tick);};
@@ -111,6 +111,7 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
     const enter=preferReduced?1:entry;
     const ease=1-Math.pow(1-enter,3);
     const panelScale=.78+.22*ease;
+    let activeTile:TileRect|null=null;
     for(let n=centre-3;n<=centre+3;n++){
       const relative=n-current;
       let x=W/2+relative*step;
@@ -123,12 +124,13 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
         else{y+=focus*H*.85;alpha*=1-focus;}
       }
       if(x+w/2<0||x-w/2>W||alpha<.001)continue;
+      if(active)activeTile={x,y,size:w};
       ctx.globalAlpha=alpha;
       ctx.save();ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,mobile?8:12);ctx.clip();
       ctx.drawImage(textures[wrap(n,N)],x-w/2,y-h/2,w,h);ctx.restore();
       ctx.globalAlpha=1;
     }
-    if(lens&&!preferReduced)lens.draw(flat,(1-focus)*ease,now,mobile,panelH/H);
+    if(lens&&!preferReduced&&activeTile)lens.draw(flat,(1-focus)*ease,now,mobile,activeTile,wobble);
   }
   function tick(now:number){
     frame=0;if(!visible||destroyed)return;
@@ -137,10 +139,22 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
     if(!drag?.started&&Math.abs(velocity)>.001){target+=velocity*k;velocity*=Math.pow(.865,k);if(Math.abs(velocity)<.003){velocity=0;target=Math.round(target);}}
     if(!drag?.started&&!wheelTimer&&velocity===0&&pendingFocus===null&&!focused)target=Math.round(target);
     const diff=target-current;const follow=preferReduced?1:1-Math.pow(drag?.started?.68:.91,k);
+    const oldCurrent=current;
     current+=diff*follow;
     if(Math.abs(target-current)<.001&&velocity===0)current=target;
     if(Math.abs(current)>10000&&!drag){const loops=Math.trunc(current/N)*N;current-=loops;target-=loops;if(pendingFocus!==null)pendingFocus-=loops;}
     energy+=((clamp(Math.abs(diff)*.16,0,1))-energy)*(1-Math.pow(.85,k));
+    // A damped spring reacts to actual strip movement. Small substeps keep
+    // the glass elastic without instability on slower mobile frames.
+    const drive=preferReduced?0:clamp((current-oldCurrent)*15/Math.max(k,.1),-1,1);
+    const substeps=Math.max(1,Math.ceil(k)),h=k/substeps;
+    for(let i=0;i<substeps;i++){
+      wobbleVelocity+=(drive*.62-wobble)*.17*h;
+      wobbleVelocity*=Math.pow(.81,h);
+      wobble+=wobbleVelocity*h;
+    }
+    wobble=clamp(wobble,-1,1);
+    if(preferReduced||(Math.abs(wobble)<.001&&Math.abs(wobbleVelocity)<.001&&Math.abs(drive)<.001)){wobble=0;wobbleVelocity=0;}
     focus+=(Number(focused)-focus)*(preferReduced?1:1-Math.pow(.86,k));
     if(Math.abs(Number(focused)-focus)<.001)focus=Number(focused);
     entry=Math.min(1,entry+dt/900);
@@ -148,7 +162,7 @@ export function createGlassGallery(mount:HTMLDivElement, events:Events) {
     if(index!==lastActive){lastActive=index;events.onActive(index);}
     if(pendingFocus!==null&&Math.abs(current-pendingFocus)<.012){current=pendingFocus;setFocus(true);}
     draw(now);
-    if(drag?.started||wheelTimer||velocity!==0||Math.abs(current-target)>.001||Math.abs(Number(focused)-focus)>.001||entry<1||energy>.003)queue();
+    if(drag?.started||wheelTimer||velocity!==0||Math.abs(current-target)>.001||Math.abs(Number(focused)-focus)>.001||entry<1||energy>.003||Math.abs(wobble)>.001||Math.abs(wobbleVelocity)>.001)queue();
     else last=0;
   }
   const observer=new ResizeObserver(resize);observer.observe(mount);
