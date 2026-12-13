@@ -53,9 +53,21 @@ export class BuddyPersonality {
     return !!document.documentElement.dataset.intro;
   }
 
+  /** Cancel interactions from the previous visit before replay owns Buddy. */
+  resetForIntro(): void {
+    window.clearTimeout(this.lingerTimer);
+    window.clearTimeout(this.wakeTimer);
+    window.clearTimeout(this.sayTimer);
+    this.lingerTimer = this.wakeTimer = this.sayTimer = 0;
+    this.outfit = 0;
+    this.awaySince = null;
+    this.nudged = false;
+  }
+
   /** The director settled him at a seat (or he left one). */
   onSeat(seat: string | null): void {
     window.clearTimeout(this.lingerTimer);
+    if (this.introPlaying) return;
     if (buddyQuip.current && buddyQuip.current.seat !== seat) buddyQuip.clear();
     if (seat === 'hero' && !this.nudged) this.lingerTimer = window.setTimeout(this.linger, LINGER_MS);
   }
@@ -64,7 +76,9 @@ export class BuddyPersonality {
   click(): void {
     const view = buddyHost.view;
     if (!view || this.introPlaying || view.twirling || buddyVoice.isSpeaking) return;
-    this.outfit = (this.outfit + 1) % OUTFITS.length;
+    // Derive the next outfit from the live view, including after a replay.
+    const current = OUTFITS.indexOf(view.currentAccessory);
+    this.outfit = (current + 1) % OUTFITS.length;
     const name = OUTFITS[this.outfit];
     view.setAccessory(name, true);
     this.host.wake();
@@ -96,7 +110,7 @@ export class BuddyPersonality {
   private onVisibility = () => (document.hidden ? this.onAway() : this.onReturn());
 
   private onAway = () => {
-    if (this.awaySince === null) this.awaySince = performance.now();
+    if (!this.introPlaying && this.awaySince === null) this.awaySince = performance.now();
   };
 
   private onReturn = () => {

@@ -196,7 +196,9 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
     buddyQuip.clear();
     buddyQuip.setHeroIntroCaption('pending');
     buddySpeech.set(null);
-    buddyHost.view?.setConcealed(true);
+    // The same renderer survives replay, so reset the outfit, twirl, and
+    // face before the first terminal frame rather than only hiding the view.
+    buddyHost.view?.resetForIntro();
     setIntroState('playing');
     const align = () => alignTerminalToIntroSlot(windowRef.current);
     align();

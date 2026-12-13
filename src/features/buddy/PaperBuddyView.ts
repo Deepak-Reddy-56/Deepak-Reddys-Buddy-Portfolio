@@ -474,6 +474,30 @@ export class PaperBuddyView implements BuddyView {
 
   // ── intro interface ──────────────────────────────────────────
 
+  /** A replay starts from the original terminal, not the last outfit or pose.
+   * Clear the pending twirl too: otherwise its midpoint can put a hat back on. */
+  resetForIntro(): void {
+    this.setConcealed(true);
+    this.pendingAccessory = null;
+    this.twirl = -1;
+    this.spin = 0;
+    this.sleep = 0;
+    this.blink = 0;
+    this.talk = 0;
+    this.mouthOpen = 0;
+    this.pose = { bank: 0, pitch: 0, yaw: 0, stretch: 1, bob: 0, flying: 0 };
+    this.expr = { ...expressions.idle };
+    this.exprTarget = { ...expressions.idle };
+    this.gaze = { x: 0, y: 0 };
+    this.gazeTarget = { x: 0, y: 0 };
+    this.yaw = { x: 0, v: 0 };
+    this.pitch = { x: 0, v: 0 };
+    this.faceReveal = 0;
+    this.applyAccessory('none');
+    this.accessoryIn = 1;
+    this.applyTransform();
+  }
+
   /**
    * Terminal → Buddy. `form` 0 = the terminal's rounded rectangle, 1 = Buddy's silhouette.
    * With a `box`, the canvas is stretched over that screen rectangle (the terminal's,
@@ -673,7 +697,10 @@ export class PaperBuddyView implements BuddyView {
   /** Place the outfit's pieces on the turned head. */
   private drawAccessory(yaw: number, pitch: number, leadX: number, leadY: number, lift: number, fade: (z: number) => number): void {
     const parts = this.accessoryParts;
-    const shades = this.accessory === 'shades';
+    // Accessories belong to the fully formed character, never the terminal.
+    const visible = this.form >= 1 && this.faceReveal >= 1;
+    this.accessoryLayer.style.visibility = visible ? '' : 'hidden';
+    const shades = visible && this.accessory === 'shades';
     // Sunglasses replace the eyes.
     this.eyes.forEach((eye) => {
       eye.group.style.visibility = shades ? 'hidden' : '';

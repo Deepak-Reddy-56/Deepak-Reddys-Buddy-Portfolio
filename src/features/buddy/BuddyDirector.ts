@@ -110,6 +110,11 @@ export class BuddyDirector {
     this.mutationObserver = new MutationObserver(() => {
       const wasDormant = this.dormant;
       this.dormant = this.introPlaying();
+      if (!wasDormant && this.dormant) {
+        this.personality.resetForIntro();
+        this.activeSeat = null;
+        this.seatedNow = false;
+      }
       // The intro has just handed Buddy over in his seat: continue from there, never
       // from stale state (e.g. a seat further down the page before a replay).
       if (wasDormant && !this.dormant) {
