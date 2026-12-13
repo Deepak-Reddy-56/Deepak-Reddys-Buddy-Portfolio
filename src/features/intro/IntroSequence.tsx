@@ -7,7 +7,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { soundEngine } from '../../lib/audio/soundEngine';
 import { lerp } from '../../lib/easing';
 import { FrameLoop } from '../../lib/frameLoop';
-import { buddyVoice, spokenAt } from '../../lib/voice/voice';
+import { buddyVoice } from '../../lib/voice/voice';
 import type { ExpressionName } from '../buddy/expressions';
 import { buddyGeometry } from '../buddy/buddyGeometry';
 import { buddyHost } from '../buddy/buddyHost';
@@ -237,6 +237,7 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
     let expression: ExpressionName = 'idle';
     /** What he looks at while talking: the visitor (null), or Deepak's photo / name tag. */
     let lookTarget: 'photo' | 'tag' | null = null;
+    let introducingDeepak = false;
     /** E: his flight to the corner (wall-clock start, and where from / to). */
     let flight: { at: number; from: Seat; to: Seat } | null = null;
     const fired = new Set<string>();
@@ -274,10 +275,10 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
       await wait(350);
       showProfile(true);
       await wait(500);
-      const naming = say(lines.deepak);
-      await wait(spokenAt(lines.deepak, 0.5)); // as he reaches "He built me"
+      introducingDeepak = true;
+      await say(lines.deepak);
+      introducingDeepak = false;
       lookTarget = 'tag';
-      await naming;
       await wait(350);
       lookTarget = null;
       expression = 'happy';
@@ -315,6 +316,10 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
       const windowEl = windowRef.current;
       const dt = Math.max(dtMs, 1) / 1000;
       const talk = buddyVoice.talk(now);
+      // Follow the actual audio clock, not a wall-clock estimate.
+      if (introducingDeepak && (buddyVoice.progress(lines.deepak.id) ?? 0) >= 0.5) {
+        lookTarget = 'tag';
+      }
 
       // A: before Run — the live Buddy is the terminal's chrome surface.
       if (runAt.current === null) {

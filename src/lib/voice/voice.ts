@@ -138,113 +138,14 @@ class SpeechSynthesisVoiceProvider implements VoiceProvider {
  * renderers read every frame to move the mouth.
  */
 
-/**
- * Playback rate for recorded lines. Kept at 1: slowing audio in the browser
- * time-stretches it and makes the voice sound robotic. Pace is set where the
- * lines are generated (scripts/generate-buddy-voice.py --rate / --joke-rate).
- */
+/** Recorded dialogue plays at the original speed, with its own natural pauses. */
 export const SPEECH_RATE = 1;
-const JOKE_RATE = 1;
-
-/** Extra beats held at punctuation, in ms (the recordings' own pauses are short). */
-const HOLD_MS = { sentence: 160, ellipsis: 240, minor: 0 } as const;
-
-type Pause = { at: number; ms: number };
-type Pacing = { rate: number; pauses: Pause[]; spokenMs: number };
-
-const QUIET = 0.1;
-const FPS = 60;
-
-/**
- * Where to hold a beat: each punctuation mark's position in the text is mapped
- * onto the voiced span of the recording, then snapped to the nearest real
- * silence in the loudness envelope (no silence nearby → no hold).
- */
-function findPauses(line: BuddyLine): Pause[] {
-  const env = line.envelope;
-  let first = -1;
-  let last = -1;
-  env.forEach((v, i) => {
-    if (v >= QUIET) {
-      if (first < 0) first = i;
-      last = i;
-    }
-  });
-  if (first < 0) return [];
-  const a = first / FPS;
-  const b = last / FPS;
-  const gaps: { t: number; len: number }[] = [];
-  for (let i = 0; i < env.length; ) {
-    if (env[i] < QUIET) {
-      let j = i;
-      while (j < env.length && env[j] < QUIET) j++;
-      if (j - i >= 2 && i / FPS > a && j / FPS < b) gaps.push({ t: (i + j) / 2 / FPS, len: j - i });
-      i = j;
-    } else i++;
-  }
-  const pauses: Pause[] = [];
-  const marks = /([.!?\u2026]+["'\u201d\u2019)]*|[,;:\u2014\u2013])\s+(?=\S)/g;
-  for (let m = marks.exec(line.text); m; m = marks.exec(line.text)) {
-    const est = a + ((m.index + m[0].length) / line.text.length) * (b - a);
-    let best: { t: number; len: number } | null = null;
-    let bestScore = Infinity;
-    for (const g of gaps) {
-      const off = Math.abs(g.t - est);
-      if (off > 0.4) continue;
-      const score = off - g.len * 0.02;
-      if (score < bestScore) {
-        bestScore = score;
-        best = g;
-      }
-    }
-    if (!best || pauses.some((p) => p.at === best.t)) continue;
-    const mark = m[1];
-    const ms = /\.\.\.|\u2026/.test(mark) ? HOLD_MS.ellipsis : /[.!?]/.test(mark) ? HOLD_MS.sentence : HOLD_MS.minor;
-    if (ms > 0) pauses.push({ at: best.t, ms });
-  }
-  return pauses.sort((x, y) => x.at - y.at);
-}
-
-const pacingCache = new Map<string, Pacing>();
-
-/** Rate, held beats and total spoken length (ms) for a line. */
-export function pacingOf(line: BuddyLine): Pacing {
-  let pacing = pacingCache.get(line.id);
-  if (!pacing) {
-    const rate = line.group === 'intro' ? SPEECH_RATE : JOKE_RATE;
-    const pauses = findPauses(line);
-    const spokenMs = (line.duration / rate) * 1000 + pauses.reduce((sum, p) => sum + p.ms, 0);
-    pacing = { rate, pauses, spokenMs };
-    pacingCache.set(line.id, pacing);
-  }
-  return pacing;
-}
-
-/** Wall-clock ms from the start of a line until `fraction` of its audio has played (holds included). */
-export function spokenAt(line: BuddyLine, fraction: number): number {
-  const { rate, pauses } = pacingOf(line);
-  const t = line.duration * fraction;
-  return (t / rate) * 1000 + pauses.filter((p) => p.at < t).reduce((sum, p) => sum + p.ms, 0);
-}
-
-const DEBUG = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('buddyDebug');
-
-/** Keep the voice's pitch when slowed (prefixed in older Safari / Firefox). */
-function setPreservesPitch(audio: HTMLAudioElement): void {
-  const el = audio as HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean };
-  el.preservesPitch = true;
-  if ('webkitPreservesPitch' in el) el.webkitPreservesPitch = true;
-  if ('mozPreservesPitch' in el) el.mozPreservesPitch = true;
-}
 
 type ActiveLine = {
   line: BuddyLine;
-  pacing: Pacing;
   audio: HTMLAudioElement | null;
   /** Position in the recording, seconds. */
   media: number;
-  next: number;
-  holdUntil: number;
   last: number;
   raf: number;
   finish: () => void;
@@ -314,79 +215,64 @@ class BuddyVoice {
     this.stopLine();
     return new Promise((resolve) => {
       let done = false;
-      const pacing = pacingOf(line);
+      let timer = 0;
+      const audio = soundEngine.isEnabled && line.src
+        ? (this.clips.get(line.src) ?? new Audio(line.src))
+        : null;
       const finish = () => {
         if (done) return;
         done = true;
         window.clearTimeout(timer);
         window.cancelAnimationFrame(entry.raf);
-        if (this.active?.finish === finish) this.active = null;
+        if (entry.audio) {
+          entry.audio.onended = null;
+          entry.audio.onerror = null;
+          entry.audio.pause();
+        }
+        if (this.active === entry) this.active = null;
         resolve();
       };
-      // Lines without a recording (src '') run silently on their own timeline.
-      const audio = soundEngine.isEnabled && line.src ? (this.clips.get(line.src) ?? new Audio(line.src)) : null;
       const entry: ActiveLine = {
-        line,
-        pacing,
-        audio,
-        media: 0,
-        next: 0,
-        holdUntil: 0,
-        last: performance.now(),
-        raf: 0,
-        finish,
+        line, audio, media: 0, last: performance.now(), raf: 0, finish,
       };
       this.active = entry;
-      // Safety net: never wait much longer than the paced line.
-      const timer = window.setTimeout(finish, pacing.spokenMs + 600);
-
-      // One clock for audio and silent playback: advance through the recording,
-      // holding a beat at each punctuation pause (audio paused, mouth closed).
+      const fallback = () => {
+        if (done || !entry.audio) return;
+        entry.media = Math.max(entry.media, entry.audio.currentTime || 0);
+        entry.audio.onended = null;
+        entry.audio.onerror = null;
+        entry.audio.pause();
+        entry.audio = null;
+        entry.last = performance.now();
+      };
+      let lastProgressAt = performance.now();
       const tick = (now: number) => {
         if (done) return;
-        const dt = Math.min(0.1, (now - entry.last) / 1000);
+        const dt = Math.max(0, (now - entry.last) / 1000);
         entry.last = now;
-        if (entry.holdUntil) {
-          if (now >= entry.holdUntil) {
-            entry.holdUntil = 0;
-            if (entry.audio) void entry.audio.play().catch(() => (entry.audio = null));
-          }
+        if (entry.audio) {
+          const current = entry.audio.currentTime;
+          if (current > entry.media + 0.001) lastProgressAt = now;
+          entry.media = current;
+          if (entry.audio.ended) { finish(); return; }
+          // Do not trap the intro if media cannot load or advance.
+          if (now - lastProgressAt > 5000) fallback();
         } else {
-          // Some browsers reset the rate when a clip (re)loads; keep it pinned.
-          if (entry.audio && entry.audio.playbackRate !== pacing.rate) entry.audio.playbackRate = pacing.rate;
-          if (entry.audio && !entry.audio.paused) entry.media = entry.audio.currentTime;
-          else if (!entry.audio) entry.media += dt * pacing.rate;
-          const pause = pacing.pauses[entry.next];
-          if (pause && entry.media >= pause.at) {
-            entry.next += 1;
-            entry.holdUntil = now + pause.ms;
-            entry.audio?.pause();
-          } else if (!entry.audio && entry.media >= line.duration) {
-            finish();
-            return;
-          }
+          entry.media += dt;
+          if (entry.media >= line.duration) { finish(); return; }
         }
         entry.raf = window.requestAnimationFrame(tick);
       };
 
+      // The ended event is the normal handoff; this timer is only a watchdog.
+      timer = window.setTimeout(finish, line.duration * 1000 + 12000);
       if (audio) {
         audio.currentTime = 0;
-        audio.defaultPlaybackRate = pacing.rate;
-        audio.playbackRate = pacing.rate;
-        setPreservesPitch(audio);
-        audio.onplaying = () => {
-          if (audio.playbackRate !== pacing.rate) audio.playbackRate = pacing.rate;
-          if (DEBUG) console.info(`[buddy voice] ${line.id}: rate ${audio.playbackRate} (target ${pacing.rate}), ${pacing.pauses.length} beats`);
-        };
+        audio.defaultPlaybackRate = SPEECH_RATE;
+        audio.playbackRate = SPEECH_RATE;
         audio.onended = finish;
-        audio.play().then(
-          () => {
-            entry.last = performance.now();
-          },
-          () => {
-            entry.audio = null; // autoplay refused: keep the silent timeline
-          },
-        );
+        audio.onerror = fallback;
+        void audio.play().catch(fallback);
       }
       entry.raf = window.requestAnimationFrame(tick);
     });
@@ -409,9 +295,9 @@ class BuddyVoice {
   }
 
   /** How far through the current recorded line he is (0..1), or null when not speaking one. */
-  progress(): number | null {
+  progress(lineId?: string): number | null {
     const active = this.active;
-    if (!active) return null;
+    if (!active || (lineId && active.line.id !== lineId)) return null;
     const audio = active.audio;
     const t = audio && !audio.paused ? audio.currentTime : active.media;
     return clamp01(t / active.line.duration);
@@ -425,7 +311,6 @@ class BuddyVoice {
   talk(now: number): number {
     const active = this.active;
     if (active) {
-      if (active.holdUntil) return 0; // a held beat: mouth closed
       const audio = active.audio;
       const t = audio && !audio.paused ? audio.currentTime : active.media;
       const env = active.line.envelope;
