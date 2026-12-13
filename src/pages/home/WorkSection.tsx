@@ -129,7 +129,7 @@ export function WorkSection() {
           onPointerDown={onPointerDown} onPointerMove={onPointerMove}
           onPointerUp={event => endGesture(event)}
           onPointerCancel={event => endGesture(event, true)}
-          onLostPointerCapture={event => endGesture(event, true)}
+          onLostPointerCapture={event => { if (event.target === event.currentTarget) endGesture(event, true); }}
           onPointerLeave={onPointerLeave} onClickCapture={onClickCapture}>
           {projects.map((project, index) => {
             const offset = offsetOf(index, activeIndex);
