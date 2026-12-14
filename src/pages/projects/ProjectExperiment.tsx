@@ -1,4 +1,4 @@
-import {useState,type ReactNode} from 'react';
+import {useState,cloneElement,type ReactNode,type ReactElement} from 'react';
 import type {Project} from '../../content/projects';
 import type {CaseStudy} from '../../content/caseStudies';
 import {conflicts,evidence,detect,signals,distanceMatrix,priceOrder,type Reservation,type LoginEvent} from './experimentRules';
@@ -15,7 +15,7 @@ function Result({title,children}:{title:string;children:ReactNode}){
  return <div className={s.terminal} aria-live="polite"><div className={s.termHead}><span>{title}</span><span>LOCAL MODEL</span></div>{children}</div>;
 }
 function Line({name,value}:{name:string;value:ReactNode}){return <div className={s.log}><span>{name}</span><strong>{value}</strong></div>}
-function Field({name,children}:{name:string;children:ReactNode}){return <label>{name}{children}</label>}
+function Field({name,children}:{name:string;children:ReactElement<{'aria-label'?:string}>}){return <label>{name}{cloneElement(children,{'aria-label':name})}</label>}
 function Booking({project,study,onInspect}:Props){
  const [bookings,setBookings]=useState<Reservation[]>([{start:10,end:13,status:'RESERVED'}]);
  const [start,setStart]=useState(11),[end,setEnd]=useState(14),[result,setResult]=useState('Select a pickup and return interval.');
