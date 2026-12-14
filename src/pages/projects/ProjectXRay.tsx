@@ -1,4 +1,4 @@
-import {useState,useRef,useId,type PointerEvent,type KeyboardEvent} from 'react';
+import {useState,useRef,useId,useEffect,type PointerEvent,type KeyboardEvent} from 'react';
 import type {Project} from '../../content/projects';
 import type {CaseStudy} from '../../content/caseStudies';
 import {actions,roles,stages,initialModel,attempt,type Role,type Action,type Result} from './bmsLab';
@@ -28,7 +28,61 @@ const label=(v:string)=>v.charAt(0).toUpperCase()+v.slice(1).toLowerCase();
 export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStudy;onMap:()=>void}){
  const uid=useId().replace(/:/g,'');
  const [angle,setAngle]=useState(-28);
- const [spread,setSpread]=useState(68);
+ const [spread,setSpread]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?68:0);
+ const [revealing,setRevealing]=useState(false);
+ const [revealProgress,setRevealProgress]=useState<number|null>(null);
+ const sceneRef=useRef<SVGSVGElement>(null);
+ const animation=useRef(0);
+ const started=useRef(false);
+ const spreadRef=useRef(spread);
+ spreadRef.current=spread;
+ // The initial reveal runs only once per mount, when the model is actually
+ // visible. Direct interaction immediately takes ownership of its geometry.
+ const stopAnimation=()=>{
+  started.current=true;
+  cancelAnimationFrame(animation.current);
+  animation.current=0;
+  setRevealing(false);
+  setRevealProgress(null);
+ };
+ const animateSpread=(target:number,intro=false)=>{
+  stopAnimation();
+  const from=spreadRef.current;
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||from===target){
+   setSpread(target);return;
+  }
+  let first:number|null=null;
+  setRevealing(true);
+  const duration=intro?1650:650;
+  const frame=(now:number)=>{
+   first??=now;
+   const progress=Math.min(1,(now-first)/duration);
+   const ease=progress*progress*(3-2*progress);
+   setSpread(from+(target-from)*ease);
+   if(intro)setRevealProgress(progress);
+   if(progress<1)animation.current=requestAnimationFrame(frame);
+   else{animation.current=0;setSpread(target);setRevealing(false);setRevealProgress(null);}
+  };
+  animation.current=requestAnimationFrame(frame);
+ };
+ useEffect(()=>{
+  const scene=sceneRef.current;if(!scene)return;
+  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduce=()=>{if(motion.matches){stopAnimation();setSpread(68);}};
+  motion.addEventListener('change',reduce);
+  let observer:IntersectionObserver|undefined;
+  if(motion.matches){started.current=true;setSpread(68);}
+  else if(typeof IntersectionObserver==='undefined'){started.current=true;setSpread(68);}
+  else{
+   observer=new IntersectionObserver(entries=>{
+    if(started.current||!entries.some(e=>e.isIntersecting&&e.intersectionRatio>=.28))return;
+    observer?.disconnect();
+    animateSpread(68,true);
+   },{threshold:[.28]});
+   observer.observe(scene);
+  }
+  return()=>{observer?.disconnect();motion.removeEventListener('change',reduce);cancelAnimationFrame(animation.current);};
+ },[]);
  const [selected,setSelected]=useState('contract');
  const [isolated,setIsolated]=useState(false);
  const [role,setRole]=useState<Role>('certifier');
@@ -43,7 +97,15 @@ export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStu
  const gap=49+spread*.97;
  const theta=angle*Math.PI/180;
  const zoom=Math.min(.96,510/(gap*3+200));
- const z=(layer:number)=> (1.5-layer)*gap;
+ const z=(layer:number)=>{
+  if(revealProgress===null)return (1.5-layer)*gap;
+  // Stagger the separation of the outer and inner plates without changing
+  // the final model. The stagger is deliberately short to avoid crossing.
+  const delay=[0,.12,.18,.08][layer];
+  const t=clamp((revealProgress-delay)/(1-delay),0,1);
+  const eased=t*t*(3-2*t);
+  return (1.5-layer)*(49+68*.97*eased);
+ };
  const projectPoint=(v:V):P=>{
    const x=v.x*Math.cos(theta)-v.y*Math.sin(theta),depth=v.x*Math.sin(theta)+v.y*Math.cos(theta);
    return{x:380+x*zoom,y:282+(depth*.42-v.z)*zoom};
@@ -63,15 +125,15 @@ export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStu
  };
  const node=study.nodes.find(n=>n.id===selected)!;
  const layer=positions[selected].layer;
- const inspect=(id:string)=>{setSelected(id);};
+ const inspect=(id:string)=>{if(revealing||!started.current)stopAnimation();setSelected(id);};
  const start=(e:PointerEvent<SVGSVGElement>)=>{if(e.button!==0)return;suppress.current=false;gesture.current={id:e.pointerId,x:e.clientX,y:e.clientY,angle,moving:false};};
  const move=(e:PointerEvent<SVGSVGElement>)=>{const g=gesture.current;if(!g||g.id!==e.pointerId)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
   if(!g.moving&&Math.abs(dx)>6&&Math.abs(dx)>Math.abs(dy)){g.moving=true;suppress.current=true;e.currentTarget.setPointerCapture(e.pointerId);}
-  if(g.moving)setAngle(clamp(g.angle+dx*.32,-65,65));
+  if(g.moving){if(revealing||!started.current)stopAnimation();setAngle(clamp(g.angle+dx*.32,-65,65));}
  };
  const end=(e:PointerEvent<SVGSVGElement>)=>{if(gesture.current?.id===e.pointerId)gesture.current=null;};
  const keySelect=(e:KeyboardEvent<SVGGElement>,id:string)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(id);}};
- const run=()=>{const r=attempt(model,role,action,assembler,recipient);setResult(r);setModel(r.model);setActivity(a=>a+1);setSelected(r.write?'ledger':r.ok?'ledger':'contract');};
+ const run=()=>{if(revealing||!started.current)stopAnimation();const r=attempt(model,role,action,assembler,recipient);setResult(r);setModel(r.model);setActivity(a=>a+1);setSelected(r.write?'ledger':r.ok?'ledger':'contract');};
  const reset=()=>{setModel(initialModel());setResult(null);setActivity(0);setRole('certifier');setAction('certify');setAssembler('assembler1');setRecipient('assembler1');setSelected('contract');};
  const selectedRelated=new Set(study.edges.filter(e=>e.from===selected||e.to===selected).flatMap(e=>[e.from,e.to]));
  const source=project.repo+'/blob/'+pin+'/'+node.path;
@@ -83,20 +145,20 @@ export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStu
    <div className={s.top}><div><span className={s.mono}>BMS / 01</span><strong>Exploded system model</strong></div><button type="button" onClick={onMap} className={s.button}>Technical map ↗</button></div>
    <div className={s.work}>
     <div className={s.visual}>
-     <div className={s.sceneTop}><span>ORTHOGRAPHIC / 4 LAYERS</span><span>DRAG TO ROTATE</span></div>
-     <svg viewBox="0 0 760 565" className={s.scene} role="group" aria-label="Rotatable exploded architecture" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={e=>{if(!gesture.current?.moving)end(e);}} onLostPointerCapture={end}
+     <div className={s.sceneTop}><span>ORTHOGRAPHIC / 4 LAYERS</span><span>{revealing?'SEPARATING LAYERS…':'DRAG TO ROTATE'}</span></div>
+     <svg ref={sceneRef} data-revealing={revealing||undefined} viewBox="0 0 760 565" className={s.scene} role="group" aria-label="Rotatable exploded architecture" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={e=>{if(!gesture.current?.moving)end(e);}} onLostPointerCapture={end}
       onClickCapture={e=>{if(suppress.current&&e.detail>0){e.stopPropagation();suppress.current=false;}}}>
       <defs><pattern id={uid+'grid'} width="23" height="23" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".75" fill="#c8c8c8"/></pattern></defs>
       <rect width="760" height="565" fill={'url(#'+uid+'grid)'}/>
       {study.edges.map(e=>{const a=positions[e.from],b=positions[e.to],p=projectPoint({x:a.x,y:a.y,z:z(a.layer)+a.h/2}),q=projectPoint({x:b.x,y:b.y,z:z(b.layer)+b.h/2});
-        return <path key={e.from+e.to} d={'M'+p.x+' '+p.y+' L'+p.x+' '+((p.y+q.y)/2)+' L'+q.x+' '+((p.y+q.y)/2)+' L'+q.x+' '+q.y} stroke={selectedRelated.has(e.from)&&selectedRelated.has(e.to)?'#333':'#b0b0b0'} strokeWidth="1.5" strokeDasharray="4 5" fill="none" opacity={isolated?.28:1}/>;
+        return <path key={e.from+e.to} d={'M'+p.x+' '+p.y+' L'+p.x+' '+((p.y+q.y)/2)+' L'+q.x+' '+((p.y+q.y)/2)+' L'+q.x+' '+q.y} stroke={selectedRelated.has(e.from)&&selectedRelated.has(e.to)?'#333':'#b0b0b0'} strokeWidth="1.5" strokeDasharray="4 5" fill="none" opacity={(isolated?.28:1)*(revealProgress===null?1:clamp((revealProgress-.28)/.45,0,1))}/>;
       })}
       {[3,2,1,0].map(i=>{
         const opacity=isolated&&layer!==i?.13:1,zz=z(i);
         const anchor=projectPoint({x:-242,y:112,z:zz});
         return <g key={i} opacity={opacity}>
           {solid(0,0,zz-8,462,214,8,false,true)}
-          <text x={anchor.x-7} y={anchor.y+16} textAnchor="end" fontSize="11" fontFamily="monospace" fill="#444">0{i+1}</text>
+          <text x={anchor.x-7} y={anchor.y+16} textAnchor="end" fontSize="11" fontFamily="monospace" fill="#444" opacity={revealProgress===null?1:clamp((revealProgress-.23-i*.08)/.35,0,1)}>0{i+1}</text>
           {planes[i].ids.slice().sort((a,b)=>{const p=positions[a],q=positions[b];return p.x*Math.sin(theta)+p.y*Math.cos(theta)-q.x*Math.sin(theta)-q.y*Math.cos(theta)}).map(id=>{
            const p=positions[id],active=id===selected,c=projectPoint({x:p.x,y:p.y,z:zz+p.h});
            return <g key={id} role="button" tabIndex={0} aria-label={'Inspect '+study.nodes.find(n=>n.id===id)!.title+' in X-Ray'} aria-pressed={active} className={s.part}
@@ -110,9 +172,9 @@ export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStu
       })}
      </svg>
      <div className={s.sliders}>
-      <label><span>Layer separation <output>{spread}%</output></span><input aria-label="Layer separation" type="range" min="0" max="100" value={spread} onChange={e=>setSpread(+e.target.value)}/></label>
-      <label><span>Rotation <output>{angle.toFixed(0)}°</output></span><input aria-label="Rotation" type="range" min="-65" max="65" value={angle} onChange={e=>setAngle(+e.target.value)}/></label>
-      <div className={s.viewButtons}><button type="button" onClick={()=>{setSpread(spread===0?68:0);}} className={s.button}>{spread===0?'Explode':'Assemble'}</button><button type="button" onClick={()=>{setAngle(-28);setSpread(68);setIsolated(false);}} className={s.button}>Reset view</button></div>
+      <label><span>Layer separation <output>{Math.round(spread)}%</output></span><input aria-label="Layer separation" type="range" min="0" max="100" value={spread} onChange={e=>{stopAnimation();setSpread(+e.target.value);}}/></label>
+      <label><span>Rotation <output>{angle.toFixed(0)}°</output></span><input aria-label="Rotation" type="range" min="-65" max="65" value={angle} onChange={e=>{stopAnimation();setAngle(+e.target.value);}}/></label>
+      <div className={s.viewButtons}><button type="button" onClick={()=>animateSpread(spread>34?0:68)} className={s.button}>{spread>34?'Assemble':'Explode'}</button><button type="button" onClick={()=>{stopAnimation();setAngle(-28);setSpread(68);setIsolated(false);}} className={s.button}>Reset view</button></div>
      </div>
     </div>
     <aside className={s.inspector} aria-label="X-Ray component inspector">
@@ -120,7 +182,7 @@ export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStu
       <h3>{node.title}</h3><p className={s.sub}>{node.layer}</p><p>{node.detail}</p>
       <a href={source} target="_blank" rel="noopener noreferrer" className={s.source}>Inspect source ↗<small>{node.path}</small></a>
       <div className={s.parts}>{planes.map((p,i)=><div key={p.name}><span className={s.mono}>0{i+1} / {p.name}</span>{p.ids.map(id=><button type="button" key={id} onClick={()=>inspect(id)} aria-pressed={selected===id}>{short[id]} <span>↗</span></button>)}</div>)}</div>
-      <button type="button" className={s.button} aria-pressed={isolated} onClick={()=>setIsolated(v=>!v)}>{isolated?'Show all layers':'Isolate selected layer'}</button>
+      <button type="button" className={s.button} aria-pressed={isolated} onClick={()=>{stopAnimation();setIsolated(v=>!v);}}>{isolated?'Show all layers':'Isolate selected layer'}</button>
     </aside>
    </div>
    <div className={s.lab}>
