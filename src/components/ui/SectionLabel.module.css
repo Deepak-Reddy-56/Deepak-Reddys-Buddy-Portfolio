@@ -3,8 +3,9 @@
   align-items: center;
   gap: 10px;
   color: var(--color-ink);
-  font-size: var(--text-base);
-  line-height: 1;
+  font-size: clamp(17px, 1.15vw, 18px);
+  font-weight: var(--weight-medium);
+  line-height: 1.2;
 }
 
 .number {
@@ -16,5 +17,6 @@
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-base);
+  font-size: 15px;
+  font-weight: var(--weight-regular);
 }

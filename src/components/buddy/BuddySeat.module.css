@@ -50,7 +50,10 @@
 }
 
 .inline .line {
-  max-width: 300px;
+  --two-tone-size: clamp(16px, 1.1vw, 17px);
+  --two-tone-muted: #707070;
+  font-size: clamp(16px, 1.1vw, 17px);
+  max-width: 340px;
 }
 
 /* Menu: same arrangement, a touch smaller. */

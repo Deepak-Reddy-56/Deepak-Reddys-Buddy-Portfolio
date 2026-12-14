@@ -1,6 +1,6 @@
 .twoTone {
   max-width: var(--prose-max);
-  font-size: var(--text-base);
+  font-size: var(--two-tone-size, var(--text-base));
   line-height: var(--leading-base);
   text-wrap: pretty;
 }
@@ -10,7 +10,7 @@
 }
 
 .rest {
-  color: var(--color-ink-2);
+  color: var(--two-tone-muted, var(--color-ink-2));
 }
 
 /* Staged word reveal, used when the intro hands over to the page. */
