@@ -35,7 +35,10 @@ export function CaseStudyPage({project}:{project:Project}){
             <h1>{project.name}</h1>
             <p className={styles.tagline}>{study.tagline}</p>
             <p className={styles.heroSummary}>{project.summary}</p>
-            <a className={styles.primary} href="#architecture">Explore architecture <Icon name="arrow-right"/></a>
+            <div className={styles.heroActions}>
+              {project.liveUrl&&<a className={styles.live} href={project.liveUrl} target="_blank" rel="noopener noreferrer" aria-label={'Open '+project.name+' live demo in a new tab'}>Visit live site <Icon name="arrow-up-right"/></a>}
+              <a className={styles.primary} href="#architecture">Explore architecture <Icon name="arrow-right"/></a>
+            </div>
           </div>
           <figure className={styles.cover}>
             <img src={projectTileUrl(project)} alt={project.name+' illustrative project artwork'} width={960} height={960}/>

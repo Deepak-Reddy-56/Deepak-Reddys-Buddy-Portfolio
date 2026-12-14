@@ -11,6 +11,7 @@ export type Project = {
   context?: string;
   status?: 'Development build';
   repo: string;
+  liveUrl?: string;
 };
 
 export const projects: readonly Project[] = [
@@ -70,5 +71,6 @@ export const projects: readonly Project[] = [
     summary: 'An e-commerce storefront with shop, product, search, checkout, account and admin sections.',
     stack: ['Next.js', 'React', 'Firebase', 'Tailwind CSS'],
     repo: 'https://github.com/Deepak-Reddy-56/clara-co',
+    liveUrl: 'https://claraandco.vercel.app/',
   },
 ];

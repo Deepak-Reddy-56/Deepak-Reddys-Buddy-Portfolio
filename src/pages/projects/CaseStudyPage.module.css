@@ -73,3 +73,8 @@
 }
 @media(max-width:360px){.nodeMeta { font-size:9px; } .nodeTitle { font-size:13px; }}
 @media(prefers-reduced-motion:reduce){.edge { animation:none!important; }}
+
+.heroActions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:24px; }
+.heroActions .primary { margin-top:0; }
+.live { display:inline-flex; align-items:center; gap:12px; min-height:44px; padding:0 18px; border-radius:999px; background:#181818; color:white; font-size:14px; font-weight:500; }
+.live:hover { background:#3a3a3a; color:white; }

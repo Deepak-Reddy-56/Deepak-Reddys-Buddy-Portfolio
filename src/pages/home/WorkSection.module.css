@@ -43,3 +43,8 @@
   .note { flex-direction:column;gap:4px;margin-top:18px; }
 }
 @media(prefers-reduced-motion:reduce){.arrow,.dots span { transition:none; }}
+
+.projectLinks { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; margin-top:8px; }
+.projectLinks .repository { margin-top:0; }
+.live { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 17px; border-radius:999px; background:#181818; color:#fff; font-size:14px; font-weight:500; }
+.live:hover { background:#3a3a3a; color:#fff; }

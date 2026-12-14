@@ -101,9 +101,12 @@ export function WorkSection({initialIndex=0}:{initialIndex?:number}) {
         <div className={styles.details}>
           <p className={styles.summary}>{active.summary}</p>
           <p className={styles.stack}>{active.stack.join(' · ')}</p>
-          <a className={styles.repository} href={active.repo} target="_blank" rel="noopener noreferrer" aria-label={'Open '+active.name+' GitHub repository in a new tab'}>
-            Repository <Icon name="arrow-up-right" size={15}/>
-          </a>
+          <div className={styles.projectLinks}>
+            {active.liveUrl&&<a className={styles.live} href={active.liveUrl} target="_blank" rel="noopener noreferrer" aria-label={'Open '+active.name+' live demo in a new tab'}>Live demo <Icon name="arrow-up-right" size={16}/></a>}
+            <a className={styles.repository} href={active.repo} target="_blank" rel="noopener noreferrer" aria-label={'Open '+active.name+' GitHub repository in a new tab'}>
+              Repository <Icon name="arrow-up-right" size={15}/>
+            </a>
+          </div>
         </div>
         <div className={styles.note}><span>Drag or swipe to explore · Tap to open project</span><span>Original project artwork · illustrative, not screenshots</span></div>
       </div>
