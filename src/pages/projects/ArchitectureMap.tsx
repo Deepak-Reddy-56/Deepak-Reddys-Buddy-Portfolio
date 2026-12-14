@@ -8,7 +8,7 @@ const point=(node:SystemNode)=>({x:150+node.col*300,y:75+node.row*130});
 function connection(a:SystemNode,b:SystemNode) {
   const p=point(a),q=point(b),dx=q.x-p.x,dy=q.y-p.y;
   const length=Math.max(1,Math.hypot(dx,dy));
-  const trim=Math.min(length*.36, 1/Math.max(Math.abs(dx/length)/105,Math.abs(dy/length)/37));
+  const trim=Math.min(length*.36, 1/Math.max(Math.abs(dx/length)/122,Math.abs(dy/length)/43));
   const x1=p.x+dx/length*trim,y1=p.y+dy/length*trim,x2=q.x-dx/length*(trim+7),y2=q.y-dy/length*(trim+7);
   return `M ${x1} ${y1} L ${x2} ${y2}`;
 }
