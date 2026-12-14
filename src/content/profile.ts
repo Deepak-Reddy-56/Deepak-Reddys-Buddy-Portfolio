@@ -1,4 +1,3 @@
-import { projects } from './projects';
 import { site } from './site';
 
 /**
@@ -22,6 +21,5 @@ export const profile = {
     { term: 'University', value: 'CHRIST University' },
     { term: 'Graduating', value: site.education.graduation },
     { term: 'Based in', value: site.location },
-    { term: 'Projects', value: String(projects.length).padStart(2, '0') },
   ],
 } as const;

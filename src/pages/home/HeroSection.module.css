@@ -93,12 +93,12 @@
   position: absolute;
   bottom: clamp(32px, 7vh, 72px);
   left: var(--hero-inset);
-  max-width: 380px;
+  width: min(460px, calc((100% - 2 * var(--hero-inset) - 32px) / 2));
 }
 
 .bioText {
-  color: var(--color-ink-2);
-  font-size: var(--text-sm);
+  color: #646464;
+  font-size: clamp(16px, 1.15vw, 18px);
   line-height: 1.6;
 }
 
@@ -106,23 +106,28 @@
   display: block;
   margin-bottom: 10px;
   color: var(--color-ink);
-  font-size: var(--text-base);
-  line-height: 1.45;
+  font-size: clamp(20px, 1.5vw, 24px);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.025em;
+  line-height: 1.35;
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 12px 22px;
+  flex-wrap: wrap;
   margin-top: 22px;
 }
+
+.actions > a { font-size: clamp(15px, 1.1vw, 17px); min-height: 44px; }
 
 /* Contact: a small chrome pill whose highlight follows the pointer. */
 .contact {
   --mx: 30%;
   --my: 20%;
-  height: 34px;
-  padding: 0 16px;
+  height: 44px;
+  padding: 0 19px;
   border-radius: 12px;
   background:
     radial-gradient(120% 140% at var(--mx) var(--my), #ffffff 0%, rgba(255, 255, 255, 0) 42%),
@@ -132,7 +137,7 @@
     inset 0 -1px 0 rgba(0, 0, 0, 0.12),
     0 1px 2px rgba(17, 17, 17, 0.12),
     0 6px 16px -8px rgba(17, 17, 17, 0.35);
-  font-size: var(--text-sm);
+  font-size: clamp(15px, 1.1vw, 17px);
 }
 
 .stats {
@@ -140,19 +145,22 @@
   right: var(--hero-inset);
   bottom: clamp(32px, 7vh, 72px);
   display: grid;
-  min-width: 280px;
-  gap: 4px;
-  font-size: var(--text-sm);
+  width: min(390px, calc((100% - 2 * var(--hero-inset) - 32px) / 2));
+  min-width: 0;
+  gap: 9px;
+  font-size: clamp(15px, 1.12vw, 18px);
+  line-height: 1.45;
 }
 
 .stat {
-  display: flex;
-  justify-content: space-between;
-  gap: 32px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px 20px;
 }
 
-.stat dt { color: var(--color-ink-2); }
-.stat dd { color: var(--color-ink); font-variant-numeric: tabular-nums; text-align: right; }
+.stat dt { color: #646464; }
+.stat dd { color: var(--color-ink); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; text-align: right; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
 /* Tablet widths: keep the profile clear of the centred navbar. */
 @media (max-width: 900px) {
@@ -186,11 +194,15 @@
   .bio,
   .stats {
     position: static;
+    width: 100%;
     max-width: none;
   }
 
   .bio { margin-top: auto; padding-top: 48px; }
-  .stats { margin-top: 28px; min-width: 0; }
+  .stats { margin-top: 32px; min-width: 0; gap: 10px; }
+  .stat { column-gap: 12px; }
+  .bioText { font-size: 16px; }
+  .bioLead { font-size: 20px; }
   .tag { white-space: normal; }
 }
 

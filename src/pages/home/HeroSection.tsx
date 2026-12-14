@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react';
+import { type CSSProperties, type PointerEvent } from 'react';
 import { BuddySeat } from '../../components/buddy/BuddySeat';
 import { Action } from '../../components/ui/Action';
 import { SpokenLine } from '../../components/ui/SpokenLine';
@@ -59,7 +59,7 @@ export function HeroSection() {
           <div key={stat.term} className={styles.stat} style={{ '--i': i } as CSSProperties}>
             <dt>{stat.term}</dt>
             <dd>
-              <CountUp value={stat.value} />
+              {stat.value}
             </dd>
           </div>
         ))}
@@ -79,56 +79,4 @@ function followPointer(event: PointerEvent<HTMLAnchorElement>) {
 function resetPointer(event: PointerEvent<HTMLAnchorElement>) {
   event.currentTarget.style.removeProperty('--mx');
   event.currentTarget.style.removeProperty('--my');
-}
-
-/**
- * Numbers count up when the stats come in (html[data-details]); other values
- * simply appear. Without the intro the final value is shown straight away.
- */
-function CountUp({ value }: { value: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const numeric = /^\d+$/.test(value) && value.length <= 3;
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !numeric) return;
-    const root = document.documentElement;
-    const target = Number(value);
-    const pad = value.length;
-    let raf = 0;
-    const show = (n: number) => {
-      el.textContent = String(n).padStart(pad, '0');
-    };
-    const run = () => {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return show(target);
-      const t0 = performance.now() + 250;
-      const tick = (now: number) => {
-        const t = Math.min(1, Math.max(0, (now - t0) / 1400));
-        show(Math.round(target * (1 - Math.pow(1 - t, 3))));
-        if (t < 1) raf = requestAnimationFrame(tick);
-      };
-      show(0);
-      raf = requestAnimationFrame(tick);
-    };
-    // During the intro: wait for the details to come in, then count.
-    if (root.dataset.intro && !root.dataset.details) {
-      show(0);
-      const observer = new MutationObserver(() => {
-        if (root.dataset.details || !root.dataset.intro) {
-          observer.disconnect();
-          if (root.dataset.details) run();
-          else show(target);
-        }
-      });
-      observer.observe(root, { attributes: true, attributeFilter: ['data-details', 'data-intro'] });
-      return () => {
-        observer.disconnect();
-        cancelAnimationFrame(raf);
-      };
-    }
-    show(target);
-    return () => cancelAnimationFrame(raf);
-  }, [value, numeric]);
-
-  return <span ref={ref}>{value}</span>;
 }
