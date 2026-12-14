@@ -1,7 +1,6 @@
 import { BuddySeat } from '../../components/buddy/BuddySeat';
 import { Icon } from '../../components/ui/Icon';
 import { SectionLabel } from '../../components/ui/SectionLabel';
-import { TwoTone } from '../../components/ui/TwoTone';
 import { dialogue } from '../../content/dialogue';
 import { getSection } from '../../content/sections';
 import { site } from '../../content/site';
@@ -25,7 +24,6 @@ export function ContactSection() {
         <div className={section.label}>
           <SectionLabel number={number} label={label} id="contact-label" />
         </div>
-        <TwoTone lead="Building something, or hiring someone who builds?" rest="Tell me what you’re making." />
 
         <dl className={styles.details}>
           {details.map(({ label, text, href, external }) => (
