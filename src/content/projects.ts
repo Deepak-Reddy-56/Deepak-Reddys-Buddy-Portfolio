@@ -64,6 +64,7 @@ export const projects: readonly Project[] = [
     stack: ['Python', 'pandas', 'matplotlib', 'Folium'],
     context: 'Five-hour hackathon · team of five',
     repo: 'https://github.com/Deepak-Reddy-56/CampusCopilot',
+    liveUrl: 'https://campuscopilot.onrender.com/',
   },
   {
     slug: 'clara-co',
