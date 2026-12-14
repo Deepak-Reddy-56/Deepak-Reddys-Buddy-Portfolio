@@ -78,7 +78,7 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
   const [reduced,setReduced]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const cameraRef=useRef(camera);cameraRef.current=camera;
   const fit=Math.min(size.w/W,size.h/H);
-  const minZoom=Math.max(.55,Math.min(1,fit*.8));
+  const minZoom=Math.max(.18,Math.min(1,fit*.8));
   const maxZoom=2.5;
   const nodes=study.nodes;
   const edges=study.edges;
@@ -96,7 +96,7 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
   const source=project.repo+'/blob/'+study.branch+'/'+selectedNode.path;
   const bounded=(c:Camera):Camera=>({...c,x:clamp(c.x,Math.min(0,size.w-W*c.scale)-size.w*.35,Math.max(0,size.w-W*c.scale)+size.w*.35),y:clamp(c.y,Math.min(0,size.h-H*c.scale)-size.h*.35,Math.max(0,size.h-H*c.scale)+size.h*.35)});
   const centerAt=(p:Point,scale:number)=>bounded({scale,x:size.w/2-p.x*scale,y:size.h/2-p.y*scale});
-  const reset=()=>{const z=Math.max(minZoom,fit);setCamera(centerAt({x:W/2,y:H/2},z));};
+  const reset=()=>{const z=fit;setCamera(centerAt({x:W/2,y:H/2},z));};
   const focusNode=(id:string)=>{const z=Math.max(fit,Math.min(cameraRef.current.scale,1.2),size.w<600?.8:fit);setCamera(centerAt(point(byId(id)),z));};
   const zoomAt=(factor:number,p:Point={x:size.w/2,y:size.h/2})=>setCamera(c=>{
     const scale=clamp(c.scale*factor,minZoom,maxZoom);
@@ -106,7 +106,7 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
   useEffect(()=>{
     const el=viewport.current;if(!el)return;
     const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;setSize({w,h});
-      const scale=Math.max(w<600?.65:.55,Math.min(w/W,h/H));
+      const scale=Math.min(w/W,h/H);
       setCamera({scale,x:(w-W*scale)/2,y:(h-H*scale)/2});
     });ro.observe(el);return()=>ro.disconnect();
   },[]);
@@ -137,7 +137,7 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
   const changeMode=(next:'explore'|'trace')=>{setMode(next);setPlaying(false);if(next==='trace')setSelected(trace[step].node);};
   const local=(e:PointerEvent):Point=>{const r=viewport.current!.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
   const start=(e:PointerEvent<HTMLDivElement>)=>{
-    if(e.button!==0||(e.target as Element).closest('button'))return;
+    if(e.button!==0||(e.target as Element).closest('button')||pointers.current.size>=2)return;
     const p=local(e);pointers.current.set(e.pointerId,p);e.currentTarget.setPointerCapture(e.pointerId);
     const pair=[...pointers.current.values()];
     drag.current=pair.length===2?{origin:p,camera:cameraRef.current,distance:Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y),center:{x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2}}:{origin:p,camera:cameraRef.current};
