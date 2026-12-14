@@ -162,6 +162,30 @@
 .stat dt { color: #646464; }
 .stat dd { color: var(--color-ink); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; text-align: right; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
+/* Share a bottom row on desktop: keep the bio's original width and
+   bottom inset, while aligning the shorter stats block to its top. */
+@media (min-width: 761px) {
+  .hero {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    align-content: end;
+    align-items: start;
+    padding-bottom: clamp(32px, 7vh, 72px);
+  }
+
+  .bio {
+    position: static;
+    width: min(460px, 100%);
+  }
+
+  .stats {
+    position: static;
+    justify-self: end;
+    width: min(390px, 100%);
+  }
+}
+
 /* Tablet widths: keep the profile clear of the centred navbar. */
 @media (max-width: 900px) {
   .profile {
