@@ -66,6 +66,8 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
   const shell=useRef<HTMLDivElement>(null);
   const pointers=useRef(new Map<number,Point>());
   const drag=useRef<{origin:Point;camera:Camera;distance?:number;center?:Point}|null>(null);
+  const gestureMoved=useRef(false);
+  const svgRef=useRef<SVGSVGElement>(null);
   const [size,setSize]=useState({w:960,h:560});
   const [camera,setCamera]=useState<Camera>({x:0,y:0,scale:1});
   const [selected,setSelected]=useState(study.nodes[0].id);
@@ -131,14 +133,23 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
     window.addEventListener('keydown',escape);
     return()=>{document.body.style.overflow=old;window.removeEventListener('keydown',escape);};
   },[expanded]);
+  useEffect(()=>{
+    const svg=svgRef.current;if(!svg)return;
+    if(playing&&!reduced)svg.unpauseAnimations();else svg.pauseAnimations();
+  },[playing,reduced]);
+  useEffect(()=>{svgRef.current?.setCurrentTime(0);},[step]);
   const select=(id:string)=>{setPlaying(false);setMode('explore');setSelected(id);};
   const advance=(i:number)=>{const next=clamp(i,0,trace.length-1);setPlaying(false);setMode('trace');setStep(next);setSelected(trace[next].node);};
   const play=()=>{if(playing){setPlaying(false);return;}const next=step===trace.length-1?0:step;setMode('trace');setStep(next);setSelected(trace[next].node);setPlaying(true);};
   const changeMode=(next:'explore'|'trace')=>{setMode(next);setPlaying(false);if(next==='trace')setSelected(trace[step].node);};
   const local=(e:PointerEvent):Point=>{const r=viewport.current!.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
   const start=(e:PointerEvent<HTMLDivElement>)=>{
-    if(e.button!==0||(e.target as Element).closest('button')||pointers.current.size>=2)return;
-    const p=local(e);pointers.current.set(e.pointerId,p);e.currentTarget.setPointerCapture(e.pointerId);
+    const onButton=!!(e.target as Element).closest('button');
+    if(e.button!==0||(onButton&&e.pointerType!=='touch')||pointers.current.size>=2)return;
+    if(!pointers.current.size)gestureMoved.current=false;
+    const p=local(e);pointers.current.set(e.pointerId,p);
+    if(pointers.current.size===2){gestureMoved.current=true;for(const id of pointers.current.keys())e.currentTarget.setPointerCapture(id);}
+    else if(!onButton)e.currentTarget.setPointerCapture(e.pointerId);
     const pair=[...pointers.current.values()];
     drag.current=pair.length===2?{origin:p,camera:cameraRef.current,distance:Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y),center:{x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2}}:{origin:p,camera:cameraRef.current};
     setDragging(true);
@@ -147,12 +158,19 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
     if(!pointers.current.has(e.pointerId)||!drag.current)return;
     const p=local(e);pointers.current.set(e.pointerId,p);const d=drag.current,pair=[...pointers.current.values()];
     if(pair.length===2&&d.distance&&d.center){
+      gestureMoved.current=true;
       const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};
       const scale=clamp(d.camera.scale*Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y)/d.distance,minZoom,maxZoom);
       const ratio=scale/d.camera.scale;setCamera(bounded({scale,x:center.x-(d.center.x-d.camera.x)*ratio,y:center.y-(d.center.y-d.camera.y)*ratio}));
-    }else if(pair.length===1)setCamera(bounded({...d.camera,x:d.camera.x+p.x-d.origin.x,y:d.camera.y+p.y-d.origin.y}));
+    }else if(pair.length===1){
+      if(!gestureMoved.current&&Math.hypot(p.x-d.origin.x,p.y-d.origin.y)<7)return;
+      gestureMoved.current=true;
+      if(!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId);
+      setCamera(bounded({...d.camera,x:d.camera.x+p.x-d.origin.x,y:d.camera.y+p.y-d.origin.y}));
+    }
   };
   const end=(e:PointerEvent<HTMLDivElement>)=>{
+    if(e.type==='lostpointercapture'&&e.target!==e.currentTarget)return;
     pointers.current.delete(e.pointerId);
     if(pointers.current.size===1){drag.current={origin:[...pointers.current.values()][0],camera:cameraRef.current};}
     else if(!pointers.current.size){drag.current=null;setDragging(false);}
@@ -183,9 +201,10 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
           <div className={styles.canvasHead}><span>{pad(nodes.length)} COMPONENTS</span><span>{pad(edges.length)} CONNECTIONS</span><span className={styles.demo}>DOCUMENTED MODEL</span></div>
           <div ref={viewport} className={styles.viewport} data-dragging={dragging||undefined} role="region" aria-label="Interactive system components" tabIndex={0}
             onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={keyboard}
+            onClickCapture={e=>{if(gestureMoved.current&&e.detail>0){e.preventDefault();e.stopPropagation();gestureMoved.current=false;}}}
             onWheel={e=>{if(e.ctrlKey||e.metaKey){const r=e.currentTarget.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.008),{x:e.clientX-r.left,y:e.clientY-r.top});}}}>
             <div className={styles.world} style={{width:W,height:H,transform:graphTransform}}>
-              <svg className={styles.wires} width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+              <svg ref={svgRef} className={styles.wires} width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
                 <defs><marker id={uid+'arrow'} viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="8" refY="5" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#818e86"/></marker></defs>
                 {paths.map((d,i)=>{
                   const e=edges[i],hot=activeEdge(i),isRelated=e.from===selected||e.to===selected;
@@ -196,11 +215,11 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
                 })}
               </svg>
               {nodes.map((n,i)=>{const p=point(n),k=kind(n);return <button type="button" key={n.id} aria-pressed={n.id===selected} aria-label={'Inspect '+n.title} className={styles.node} data-kind={k} data-related={connected.has(n.id)} data-visited={visited.has(n.id)}
-                style={{left:p.x,top:p.y,width:NW,height:NH,'--accent':palettes[k]} as React.CSSProperties} onPointerDown={e=>e.stopPropagation()} onClick={()=>select(n.id)} onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))focusNode(n.id);}}>
+                style={{left:p.x,top:p.y,width:NW,height:NH,'--accent':palettes[k]} as React.CSSProperties} onPointerDown={e=>{if(e.pointerType!=='touch'){gestureMoved.current=false;e.stopPropagation();}}} onClick={()=>select(n.id)} onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))focusNode(n.id);}}>
                 <span className={styles.nodeTop}><Glyph type={k}/><span>{pad(i+1)}</span></span><strong>{n.title}</strong><small>{n.layer}</small>
               </button>;})}
             </div>
-            <div className={styles.zoomTools} onPointerDown={e=>e.stopPropagation()}>
+            <div className={styles.zoomTools} onPointerDown={e=>{gestureMoved.current=false;e.stopPropagation();}}>
               <button type="button" aria-label="Zoom out" onClick={()=>zoomAt(1/1.25)}>−</button><span>{Math.round(camera.scale*100)}%</span><button type="button" aria-label="Zoom in" onClick={()=>zoomAt(1.25)}>+</button><button type="button" aria-label="Fit architecture" onClick={reset}>Fit</button>
             </div>
             <div className={styles.minimap} aria-hidden="true"><svg viewBox="0 0 960 560">{nodes.map(n=>{const p=point(n);return <rect key={n.id} x={p.x-NW/2} y={p.y-NH/2} width={NW} height={NH} rx="10" fill={n.id===selected?'#b4ddc0':'#78857c'}/>;})}<rect x={-camera.x/camera.scale} y={-camera.y/camera.scale} width={size.w/camera.scale} height={size.h/camera.scale} fill="#ffffff08" stroke="#b8d9c1" strokeWidth="9"/></svg></div>
