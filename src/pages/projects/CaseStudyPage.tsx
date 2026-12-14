@@ -21,7 +21,7 @@ export function CaseStudyPage({project}:{project:Project}){
         <nav aria-label="Project navigation" className={styles.pill}>
           <a href={returnHref}><Icon name="arrow-left"/> Projects</a>
           <span className={styles.navDivider}/>
-          <a href="/" aria-label="Home"><Icon name="home"/></a>
+          <a href={returnHref} aria-label="Home" title="Return to projects"><Icon name="home"/></a>
           <span className={styles.navDivider}/>
           <a href={project.repo} target="_blank" rel="noopener noreferrer">Code <Icon name="arrow-up-right"/></a>
         </nav>
@@ -60,7 +60,7 @@ export function CaseStudyPage({project}:{project:Project}){
         </section>
         <a className={styles.next} href={projectHref(next)}><span><small>Next project</small><strong>{next.name}</strong></span><Icon name="arrow-right" size={25}/></a>
       </main>
-      <footer className={styles.footer}><a href={returnHref}>← All projects</a><span>© {new Date().getFullYear()} Deepak Reddy</span><a href="/">Home</a></footer>
+      <footer className={styles.footer}><a href={returnHref}>← All projects</a><span>© {new Date().getFullYear()} Deepak Reddy</span><a href={returnHref}>Home</a></footer>
     </>
   );
 }
