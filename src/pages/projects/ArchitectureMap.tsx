@@ -13,7 +13,7 @@ const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const pad=(x:number)=>String(x).padStart(2,'0');
 const point=(n:SystemNode):Point=>({x:172+n.col*308,y:107+n.row*173});
 const key=(i:number)=>'edge-'+i;
-const palettes={interface:'#537d9c',service:'#597d6b',storage:'#ac8256',external:'#887aa7'};
+const palettes={interface:'#222222',service:'#555555',storage:'#888888',external:'#aaaaaa'};
 type Kind=keyof typeof palettes;
 function kind(n:SystemNode):Kind {
   if(/database|ledger|mongo|sqlite|firestore|canonical sql/i.test(n.title))return 'storage';
@@ -205,12 +205,12 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
             onWheel={e=>{if(e.ctrlKey||e.metaKey){const r=e.currentTarget.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.008),{x:e.clientX-r.left,y:e.clientY-r.top});}}}>
             <div className={styles.world} style={{width:W,height:H,transform:graphTransform}}>
               <svg ref={svgRef} className={styles.wires} width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-                <defs><marker id={uid+'arrow'} viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="8" refY="5" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#818e86"/></marker></defs>
+                <defs><marker id={uid+'arrow'} viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="8" refY="5" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#8b8b8b"/></marker></defs>
                 {paths.map((d,i)=>{
                   const e=edges[i],hot=activeEdge(i),isRelated=e.from===selected||e.to===selected;
                   return <g key={i}><path id={uid+key(i)} d={d} className={styles.wire} data-hot={hot>=0} data-related={isRelated} markerEnd={`url(#${uid}arrow)`}/>
                     {mode==='explore'&&isRelated&&<text className={styles.edgeLabel}><textPath href={'#'+uid+key(i)} startOffset="50%" textAnchor="middle" dy="-7">{e.label}</textPath></text>}
-                    {hot>=0&&!reduced&&<circle r="4" fill="#c4f5d2" className={styles.packet} key={step+'-'+i}><animateMotion dur={`${Math.max(.45,2.1/activeSegments.length/speed)}s`} begin={`${hot*2.1/activeSegments.length/speed}s`} repeatCount="indefinite" keyPoints={activeSegments[hot].reverse?'1;0':'0;1'} keyTimes="0;1" calcMode="linear" path={d}/></circle>}
+                    {hot>=0&&!reduced&&<circle r="4" fill="#e8e8e8" className={styles.packet} key={step+'-'+i}><animateMotion dur={`${Math.max(.45,2.1/activeSegments.length/speed)}s`} begin={`${hot*2.1/activeSegments.length/speed}s`} repeatCount="indefinite" keyPoints={activeSegments[hot].reverse?'1;0':'0;1'} keyTimes="0;1" calcMode="linear" path={d}/></circle>}
                   </g>;
                 })}
               </svg>
@@ -222,7 +222,7 @@ export function ArchitectureMap({project,study}:{project:Project;study:CaseStudy
             <div className={styles.zoomTools} onPointerDown={e=>{gestureMoved.current=false;e.stopPropagation();}}>
               <button type="button" aria-label="Zoom out" onClick={()=>zoomAt(1/1.25)}>−</button><span>{Math.round(camera.scale*100)}%</span><button type="button" aria-label="Zoom in" onClick={()=>zoomAt(1.25)}>+</button><button type="button" aria-label="Fit architecture" onClick={reset}>Fit</button>
             </div>
-            <div className={styles.minimap} aria-hidden="true"><svg viewBox="0 0 960 560">{nodes.map(n=>{const p=point(n);return <rect key={n.id} x={p.x-NW/2} y={p.y-NH/2} width={NW} height={NH} rx="10" fill={n.id===selected?'#b4ddc0':'#78857c'}/>;})}<rect x={-camera.x/camera.scale} y={-camera.y/camera.scale} width={size.w/camera.scale} height={size.h/camera.scale} fill="#ffffff08" stroke="#b8d9c1" strokeWidth="9"/></svg></div>
+            <div className={styles.minimap} aria-hidden="true"><svg viewBox="0 0 960 560">{nodes.map(n=>{const p=point(n);return <rect key={n.id} x={p.x-NW/2} y={p.y-NH/2} width={NW} height={NH} rx="10" fill={n.id===selected?'#d2d2d2':'#828282'}/>;})}<rect x={-camera.x/camera.scale} y={-camera.y/camera.scale} width={size.w/camera.scale} height={size.h/camera.scale} fill="#ffffff08" stroke="#d0d0d0" strokeWidth="9"/></svg></div>
           </div>
           <div className={styles.legend}>{(Object.keys(palettes) as Kind[]).map(k=><span key={k}><i style={{background:palettes[k]}}/>{kindLabel[k]}</span>)}<span className={styles.hint}>Drag to pan · pinch or +/− to zoom</span></div>
         </div>
