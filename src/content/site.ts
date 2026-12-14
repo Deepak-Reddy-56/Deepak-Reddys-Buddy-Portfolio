@@ -1,14 +1,4 @@
-/**
- * Site-wide facts. Everything here must be confirmed by Deepak.
- * Contact destinations are configurable: set them here, or through
- * VITE_CONTACT_EMAIL / VITE_LINKEDIN_URL (see .env.example). A missing value
- * hides that link rather than rendering a placeholder.
- */
-function optionalEnv(value: string | undefined): string | null {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : null;
-}
-
+/** Site-wide facts and public contact destinations confirmed by Deepak. */
 export const site = {
   name: 'Deepak Reddy',
   monogram: 'DR',
@@ -20,8 +10,10 @@ export const site = {
     graduation: '2028',
   },
   contact: {
-    email: optionalEnv(import.meta.env.VITE_CONTACT_EMAIL),
-    linkedin: optionalEnv(import.meta.env.VITE_LINKEDIN_URL),
+    email: 'deepakreddy56work@gmail.com',
+    linkedin: 'https://www.linkedin.com/in/deepak-reddy-4937b6315/',
+    phone: '+919108071175',
+    phoneDisplay: '+91 91080 71175',
     github: 'https://github.com/Deepak-Reddy-56',
   },
 } as const;

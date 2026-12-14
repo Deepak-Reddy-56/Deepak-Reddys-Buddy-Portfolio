@@ -55,7 +55,7 @@ npm run build      # typecheck + production build to dist/
 npm run preview    # serve the production build
 ```
 
-Contact links are configured with `VITE_CONTACT_EMAIL` and `VITE_LINKEDIN_URL` (see `.env.example`). Unset values hide the link.
+Public email, phone and social links are configured in `src/content/site.ts`.
 
 ## Structure
 
