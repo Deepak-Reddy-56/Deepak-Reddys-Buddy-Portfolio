@@ -15,15 +15,17 @@ const count=projects.length;
 const pad=(n:number)=>String(n).padStart(2,'0');
 const wrap=(n:number)=>((n%count)+count)%count;
 
-export function WorkSection() {
+export function WorkSection({initialIndex=0}:{initialIndex?:number}) {
   const {number,label}=getSection('work');
-  const [index,setIndex]=useState(0);
-  const [focused,setFocused]=useState(false);
+  const [index,setIndex]=useState(initialIndex);
   const [mode,setMode]=useState<'pending'|'glass'|'flat'|'dom'>('pending');
   const mount=useRef<HTMLDivElement>(null);
   const engine=useRef<ReturnType<typeof createGlassGallery>|null>(null);
   const active=projects[index];
   const crop=projectTileCrop(active);
+  const href=(i:number)=>'/projects/'+projects[i].slug;
+  const remember=(i:number)=>window.history.replaceState({...window.history.state,projectReturn:projects[i].slug},'');
+  const open=(i:number)=>{remember(i);window.location.assign(href(i));};
 
   useEffect(()=>{
     const el=mount.current;if(!el)return;
@@ -32,26 +34,22 @@ export function WorkSection() {
       if(cancelled||!entries.some(entry=>entry.isIntersecting))return;
       observer.disconnect();
       try{
-        engine.current=createGlassGallery(el,{onActive:setIndex,onFocus:setFocused,onMode:setMode});
+        engine.current=createGlassGallery(el,{onActive:setIndex,onOpen:open,onMode:setMode},initialIndex);
       }catch{
         setMode('dom');
       }
     },{rootMargin:'320px 0px'});
     observer.observe(el);
     return ()=>{cancelled=true;observer.disconnect();engine.current?.destroy();engine.current=null;};
-  },[]);
+  },[initialIndex]);
 
   const step=(delta:number)=>{
     if(engine.current)engine.current.step(delta);
-    else{setFocused(false);setIndex(i=>wrap(i+delta));}
+    else setIndex(i=>wrap(i+delta));
   };
   const select=(next:number)=>{
     if(engine.current)engine.current.select(next);
-    else{setFocused(false);setIndex(next);}
-  };
-  const toggle=()=>{
-    if(engine.current)engine.current.toggleFocus();
-    else setFocused(open=>!open);
+    else setIndex(next);
   };
   const keyboard=(event:KeyboardEvent<HTMLDivElement>)=>{
     if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
@@ -60,8 +58,7 @@ export function WorkSection() {
       case 'ArrowRight':event.preventDefault();step(1);break;
       case 'Home':event.preventDefault();select(0);break;
       case 'End':event.preventDefault();select(count-1);break;
-      case 'Enter':case ' ':event.preventDefault();toggle();break;
-      case 'Escape':if(engine.current)engine.current.closeFocus();else setFocused(false);break;
+      case 'Enter':case ' ':event.preventDefault();open(index);break;
     }
   };
 
@@ -78,19 +75,20 @@ export function WorkSection() {
           <p className={styles.meta}>{active.context??active.stack.slice(0,2).join(' · ')}{active.status?' · '+active.status:''}</p>
           <h3>{active.name}</h3>
         </div>
-        <div className={styles.stage} data-mode={mode} data-focused={focused?'true':undefined}>
+        <div className={styles.stage} data-mode={mode}>
           <div ref={mount} className={styles.mount} tabIndex={0} onKeyDown={keyboard}
-            aria-label="Project gallery. Drag or swipe, use left and right arrows, Enter to focus, Escape to close."/>
+            onClick={()=>{if(!engine.current)open(index);}}
+            aria-label="Project gallery. Drag or swipe, use left and right arrows, Enter to open the project."/>
           {(mode==='pending'||mode==='dom')&&(
-            <div key={active.slug} className={styles.fallback} aria-hidden="true" data-fallback-focused={focused?'true':undefined}
+            <div key={active.slug} className={styles.fallback} aria-hidden="true"
               style={{'--crop-top':crop.y*100+'%','--crop-right':(1-crop.x-crop.w)*100+'%','--crop-bottom':(1-crop.y-crop.h)*100+'%','--crop-left':crop.x*100+'%'} as CSSProperties}>
               <span>{active.name}</span>
               <img key={active.slug} src={projectTileUrl(active)} alt="" draggable={false} onLoad={event=>{event.currentTarget.parentElement?.setAttribute('data-loaded','');}} onError={event=>{event.currentTarget.style.visibility='hidden';}} />
             </div>
           )}
-          <button type="button" className={styles.focus} onClick={toggle} aria-pressed={focused}>
-            {focused?'Close':'View'} <span aria-hidden="true">{focused?'×':'↗'}</span>
-          </button>
+          <a href={href(index)} className={styles.focus} onClick={()=>remember(index)}>
+            View <span aria-hidden="true">↗</span>
+          </a>
         </div>
         <div className={styles.nav}>
           <button type="button" className={styles.arrow} onClick={()=>step(-1)} aria-label="Previous project"><Icon name="arrow-left" size={19}/></button>
@@ -107,7 +105,7 @@ export function WorkSection() {
             Repository <Icon name="arrow-up-right" size={15}/>
           </a>
         </div>
-        <div className={styles.note}><span>Drag or swipe to explore · Tap to focus</span><span>Original project artwork · illustrative, not screenshots</span></div>
+        <div className={styles.note}><span>Drag or swipe to explore · Tap to open project</span><span>Original project artwork · illustrative, not screenshots</span></div>
       </div>
     </section>
   );

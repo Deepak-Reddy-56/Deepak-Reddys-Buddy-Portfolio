@@ -7,9 +7,9 @@ export type IntroEnd = 'done' | 'skip';
  * visits. Finishing or skipping dismisses it only for this mounted page.
  * Replay explicitly starts a new run without reloading.
  */
-export function useIntroGate() {
+export function useIntroGate(skipInitial = false) {
   const counter = useRef(1);
-  const [runKey, setRunKey] = useState(1);
+  const [runKey, setRunKey] = useState(skipInitial ? 0 : 1);
 
   const finish = useCallback((_reason: IntroEnd) => {
     setRunKey(0);

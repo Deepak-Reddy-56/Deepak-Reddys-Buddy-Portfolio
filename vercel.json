@@ -1,0 +1,32 @@
+{
+  "rewrites": [
+    {
+      "source": "/projects/secure-bms-provenance",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/projects/vroom",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/projects/lotlens",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/projects/sentinellog",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/projects/phishing-shield",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/projects/campuscopilot",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/projects/clara-co",
+      "destination": "/index.html"
+    }
+  ]
+}

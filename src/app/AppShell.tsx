@@ -21,10 +21,10 @@ import styles from './AppShell.module.css';
  * The persistent frame around every page: controls, menu, progress, rail and
  * footer. Pages render as children; when routes arrive (M5) they slot in here.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, skipInitialIntro = false }: { children: ReactNode; skipInitialIntro?: boolean }) {
   const menu = useMenuState();
   const sound = useSoundPreference();
-  const intro = useIntroGate();
+  const intro = useIntroGate(skipInitialIntro);
   const activeId = useActiveSection(sectionIds);
 
   const chromeRef = useRef<HTMLDivElement>(null);
