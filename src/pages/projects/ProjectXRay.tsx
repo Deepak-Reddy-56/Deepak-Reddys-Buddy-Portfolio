@@ -4,29 +4,18 @@ import type {CaseStudy} from '../../content/caseStudies';
 import {actions,roles,stages,initialModel,attempt,type Role,type Action,type Result} from './bmsLab';
 import page from './CaseStudyPage.module.css';
 import s from './ProjectXRay.module.css';
+import {getLayout} from './xrayLayouts';
+import {ProjectExperiment} from './ProjectExperiment';
 
 type V={x:number;y:number;z:number};
 type P={x:number;y:number};
-const planes=[
- {name:'Interface',sub:'React / Vite',ids:['ui']},
- {name:'Application',sub:'Node.js / Fabric CLI',ids:['api','gateway']},
- {name:'Execution',sub:'Smart contract',ids:['contract']},
- {name:'Persistence',sub:'MongoDB / Fabric',ids:['mongo','ledger']},
-];
-const positions:Record<string,{x:number;y:number;w:number;d:number;h:number;layer:number}> = {
- ui:{x:0,y:0,w:130,d:78,h:38,layer:0},
- api:{x:-106,y:-10,w:100,d:70,h:40,layer:1},
- gateway:{x:108,y:8,w:102,d:70,h:40,layer:1},
- contract:{x:30,y:0,w:125,d:80,h:42,layer:2},
- mongo:{x:-106,y:-12,w:104,d:78,h:42,layer:3},
- ledger:{x:108,y:10,w:106,d:76,h:42,layer:3},
-};
-const short:Record<string,string>={ui:'React UI',api:'HTTP API',gateway:'Fabric gateway',contract:'Chaincode',mongo:'MongoDB',ledger:'Fabric ledger'};
 const clamp=(n:number,a:number,b:number)=>Math.min(b,Math.max(a,n));
 const pin='5f2c785d4e9d5cc907a6dd7bf954084160aa065a';
 const label=(v:string)=>v.charAt(0).toUpperCase()+v.slice(1).toLowerCase();
 export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStudy;onMap:()=>void}){
  const uid=useId().replace(/:/g,'');
+ const bms=project.slug==='secure-bms-provenance';
+ const {planes,positions,labels:short,selected:defaultNode,code}=getLayout(project.slug,study);
  const [angle,setAngle]=useState(-28);
  const [spread,setSpread]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?68:0);
  const [revealing,setRevealing]=useState(false);
@@ -83,7 +72,7 @@ export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStu
   }
   return()=>{observer?.disconnect();motion.removeEventListener('change',reduce);cancelAnimationFrame(animation.current);};
  },[]);
- const [selected,setSelected]=useState('contract');
+ const [selected,setSelected]=useState(defaultNode);
  const [isolated,setIsolated]=useState(false);
  const [role,setRole]=useState<Role>('certifier');
  const [action,setAction]=useState<Action>('certify');
@@ -136,13 +125,13 @@ export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStu
  const run=()=>{if(revealing||!started.current)stopAnimation();const r=attempt(model,role,action,assembler,recipient);setResult(r);setModel(r.model);setActivity(a=>a+1);setSelected(r.write?'ledger':r.ok?'ledger':'contract');};
  const reset=()=>{setModel(initialModel());setResult(null);setActivity(0);setRole('certifier');setAction('certify');setAssembler('assembler1');setRecipient('assembler1');setSelected('contract');};
  const selectedRelated=new Set(study.edges.filter(e=>e.from===selected||e.to===selected).flatMap(e=>[e.from,e.to]));
- const source=project.repo+'/blob/'+pin+'/'+node.path;
+ const source=project.repo+'/blob/'+(bms?pin:study.branch)+'/'+node.path;
  return <section id="architecture" className={page.architecture} aria-labelledby="xray-title">
   <p className={page.eyebrow}>03 / System design</p>
   <h2 id="xray-title">Project X-Ray.</h2>
-  <p className={page.sectionIntro}>Pull the system apart. Rotate its layers, inspect the services, then try an actual lifecycle rule in the browser-side laboratory.</p>
+  <p className={page.sectionIntro}>Pull the system apart. Rotate its layers, inspect the services, then explore its engineering rules in the browser-side laboratory.</p>
   <div className={s.shell}>
-   <div className={s.top}><div><span className={s.mono}>BMS / 01</span><strong>Exploded system model</strong></div><button type="button" onClick={onMap} className={s.button}>Technical map ↗</button></div>
+   <div className={s.top}><div><span className={s.mono}>{code}</span><strong>Exploded system model</strong></div><button type="button" onClick={onMap} className={s.button}>Technical map ↗</button></div>
    <div className={s.work}>
     <div className={s.visual}>
      <div className={s.sceneTop}><span>ORTHOGRAPHIC / 4 LAYERS</span><span>{revealing?'SEPARATING LAYERS…':'DRAG TO ROTATE'}</span></div>
@@ -185,7 +174,7 @@ export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStu
       <button type="button" className={s.button} aria-pressed={isolated} onClick={()=>{stopAnimation();setIsolated(v=>!v);}}>{isolated?'Show all layers':'Isolate selected layer'}</button>
     </aside>
    </div>
-   <div className={s.lab}>
+   {bms?<div className={s.lab}>
     <div className={s.labHead}><div><span className={s.mono}>EXPERIMENT / STATE MACHINE</span><h3>Operate the component.</h3><p>Try an out-of-order action, switch roles, or assign custody to a different assembler.</p></div><button type="button" className={s.button} onClick={reset}>Reset experiment</button></div>
     <div className={s.stageLine} aria-label="Component lifecycle">{stages.map((stage,i)=><div key={stage} data-complete={i<=stages.indexOf(model.stage)} aria-current={stage===model.stage?'step':undefined}><i/><span>{label(stage)}</span></div>)}</div>
     <div className={s.labGrid}>
@@ -203,7 +192,7 @@ export function ProjectXRay({project,study,onMap}:{project:Project;study:CaseStu
      </div>
     </div>
     <p className={s.note}>Interactive local model of the repository’s role, status and assigned-custody checks. Transaction fields are assumed valid; alternate identities are hypothetical. Records and timing are illustrative, not real Fabric transactions. <a href={project.repo+'/blob/'+pin+'/chaincode/javascript/lib/bmsContract.js'} target="_blank" rel="noopener noreferrer">Read the chaincode ↗</a></p>
-   </div>
+   </div>:<ProjectExperiment project={project} study={study} onInspect={inspect}/>}
   </div>
  </section>;
 }

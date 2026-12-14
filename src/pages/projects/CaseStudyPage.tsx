@@ -51,7 +51,7 @@ export function CaseStudyPage({project}:{project:Project}){
           <div><p className={styles.eyebrow}>01 / The problem</p><h2>What needed solving.</h2><p>{study.problem}</p></div>
           <div><p className={styles.eyebrow}>02 / The approach</p><h2>How it works.</h2><p>{study.solution}</p></div>
         </section>
-        {project.slug==='secure-bms-provenance'&&!technical ? <ProjectXRay project={project} study={study} onMap={()=>setTechnical(true)}/> : <>{project.slug==='secure-bms-provenance'&&<button type="button" className={styles.primary} onClick={()=>setTechnical(false)}>← Project X-Ray</button>}<ArchitectureMap project={project} study={study}/></>}
+        {!technical ? <ProjectXRay project={project} study={study} onMap={()=>setTechnical(true)}/> : <><button type="button" className={styles.primary} onClick={()=>setTechnical(false)}>← Project X-Ray</button><ArchitectureMap project={project} study={study}/></>}
         <section className={styles.decisions}>
           <p className={styles.eyebrow}>04 / Engineering decisions</p><h2>What shaped the implementation.</h2>
           <div className={styles.decisionGrid}>{study.decisions.map((item,i)=><article key={item.title}><span className={styles.eyebrow}>{String(i+1).padStart(2,'0')}</span><h3>{item.title}</h3><p>{item.text}</p></article>)}</div>
