@@ -16,7 +16,7 @@ export type Section = {
 export const sections: readonly Section[] = [
   { id: 'home', number: '01', title: 'Home', label: 'Hello' },
   { id: 'work', number: '02', title: 'Projects', label: 'Projects' },
-  { id: 'contact', number: '03', title: 'Contact', label: 'Contact' },
+  { id: 'contact', number: '03', title: 'Hire Me', label: 'Hire Me' },
 ];
 
 export const sectionIds = sections.map((section) => section.id);
