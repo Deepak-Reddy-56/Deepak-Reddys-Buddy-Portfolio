@@ -144,6 +144,8 @@ export const SPEECH_RATE = 1;
 type ActiveLine = {
   line: BuddyLine;
   audio: HTMLAudioElement | null;
+  /** True only once this particular playback has actually started. */
+  started: boolean;
   /** Position in the recording, seconds. */
   media: number;
   last: number;
@@ -230,6 +232,7 @@ class BuddyVoice {
       window.cancelAnimationFrame(entry.raf);
       if (entry.audio) {
         entry.audio.onended = null;
+        entry.audio.onplaying = null;
         entry.audio.onerror = null;
         if (!entry.audio.ended) entry.audio.pause();
       }
@@ -237,14 +240,17 @@ class BuddyVoice {
       resolve();
     };
     const entry: ActiveLine = {
-      line, audio, media: 0, last: performance.now(), raf: 0, finish, completion,
+      line, audio, started: false, media: 0, last: performance.now(), raf: 0, finish, completion,
     };
     this.active = entry;
 
     const fallback = () => {
       if (done || !entry.audio) return;
-      entry.media = Math.max(entry.media, entry.audio.currentTime || 0);
+      if (entry.started && !entry.audio.seeking) {
+        entry.media = Math.max(entry.media, entry.audio.currentTime || 0);
+      }
       entry.audio.onended = null;
+      entry.audio.onplaying = null;
       entry.audio.onerror = null;
       entry.audio.pause();
       entry.audio = null;
@@ -259,10 +265,14 @@ class BuddyVoice {
       // Don't confuse that suspension with a media stall.
       if (document.hidden || elapsed > 1000) lastProgressAt = now;
       if (entry.audio) {
-        const current = entry.audio.currentTime;
-        if (current > entry.media + 0.001) lastProgressAt = now;
-        entry.media = current;
-        if (entry.audio.ended) { finish(); return; }
+        // A reused element can briefly report the previous run's ended state
+        // while it seeks back to zero. Wait for this playback to really begin.
+        if (entry.started && !entry.audio.seeking) {
+          const current = entry.audio.currentTime;
+          if (current > entry.media + 0.001) lastProgressAt = now;
+          entry.media = current;
+          if (entry.audio.ended) { finish(); return; }
+        }
         // Only recover from a prolonged, visible lack of media progress.
         // There is deliberately no deadline based on the estimated clip length.
         if (!document.hidden && now - lastProgressAt > 15000) fallback();
@@ -274,13 +284,24 @@ class BuddyVoice {
     };
 
     if (audio) {
-      audio.onended = finish;
+      audio.onplaying = () => {
+        if (done || entry.audio !== audio) return;
+        entry.started = true;
+        lastProgressAt = performance.now();
+      };
+      audio.onended = () => {
+        if (entry.audio === audio && entry.started && audio.ended && !audio.seeking) finish();
+      };
       audio.onerror = fallback;
       try {
         audio.currentTime = 0;
         audio.defaultPlaybackRate = SPEECH_RATE;
         audio.playbackRate = SPEECH_RATE;
-        void audio.play().catch(fallback);
+        void audio.play().then(() => {
+          if (done || entry.audio !== audio) return;
+          entry.started = true;
+          lastProgressAt = performance.now();
+        }).catch(fallback);
       } catch {
         fallback();
       }
@@ -306,7 +327,7 @@ class BuddyVoice {
     const active = this.active;
     if (!active || (lineId && active.line.id !== lineId)) return null;
     const audio = active.audio;
-    const t = audio && !audio.paused ? audio.currentTime : active.media;
+    const t = audio && active.started && !audio.paused && !audio.seeking ? audio.currentTime : active.media;
     return clamp01(t / active.line.duration);
   }
 
@@ -317,7 +338,7 @@ class BuddyVoice {
     const active = this.active;
     if (!active) return null;
     const audio = active.audio;
-    const t = audio && !audio.paused ? audio.currentTime : active.media;
+    const t = audio && active.started && !audio.paused && !audio.seeking ? audio.currentTime : active.media;
     const frame = Math.max(0, Math.floor((t - 0.24) * 60));
     const envelope = active.line.envelope;
     let voiced = 0;
@@ -340,7 +361,7 @@ class BuddyVoice {
     const active = this.active;
     if (active) {
       const audio = active.audio;
-      const t = audio && !audio.paused ? audio.currentTime : active.media;
+      const t = audio && active.started && !audio.paused && !audio.seeking ? audio.currentTime : active.media;
       const env = active.line.envelope;
       const i = Math.floor(t * 60);
       if (i < 0 || i >= env.length) return 0;

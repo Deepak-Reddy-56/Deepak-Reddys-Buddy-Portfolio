@@ -238,6 +238,12 @@ export function IntroSequence({ soundEnabled, soundSupported, onSound, onFinish 
     deepakJoke: pickLine('deepak'),
   }));
 
+  // The very short greeting is most sensitive to a cold media start. Start
+  // fetching it as soon as the intro mounts, not only after the Run gesture.
+  useEffect(() => {
+    buddyVoice.preload([lines.hey]);
+  }, [lines]);
+
   // One loop for the whole intro: Buddy is the terminal's surface from the start.
   useEffect(() => {
     let swappedAt: number | null = null;

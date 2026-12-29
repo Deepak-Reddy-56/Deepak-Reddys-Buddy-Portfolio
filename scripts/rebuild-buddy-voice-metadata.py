@@ -1,4 +1,4 @@
-"""Read existing MP3s; rebuild timing/mouth data without touching the recordings.
+"""Read existing MP3/WAV recordings; rebuild timing/mouth data without touching them.
 Requires FFmpeg on PATH, or: python -m pip install imageio-ffmpeg
 Run from anywhere: python scripts/rebuild-buddy-voice-metadata.py
 """
@@ -51,15 +51,18 @@ def main():
     decoder = ffmpeg()
     entries = {}
     for key, line in lines.items():
-        path = AUDIO / (key + ".mp3")
+        # A lossless WAV can be provided for a short, timing-sensitive clip.
+        path = AUDIO / (key + ".wav")
+        if not path.is_file():
+            path = AUDIO / (key + ".mp3")
         if not path.is_file():
             raise FileNotFoundError(path)
         duration, envelope = measure(path, decoder)
         entries[key] = {"id": key, "group": line["group"], "text": line["text"],
-                        "caption": line["caption"], "src": f"/buddy/voice/{key}.mp3",
+                        "caption": line["caption"], "src": f"/buddy/voice/{path.name}",
                         "duration": duration, "envelope": envelope}
         print(f"{key:22} {duration:6.3f}s {len(envelope):4} frames")
-    header = """// Generated from existing MP3s by scripts/rebuild-buddy-voice-metadata.py.
+    header = """// Generated from existing MP3/WAV recordings by scripts/rebuild-buddy-voice-metadata.py.
 // Do not edit by hand. The audio is never synthesized or modified by this script.
 export type BuddyLine = {
   id: string;
@@ -78,7 +81,7 @@ export const buddyLines: Record<string, BuddyLine> = {
     output = header + body + "};\n"
     # Only write after every recording has been decoded successfully.
     TARGET.write_text(output, encoding="utf-8")
-    print(f"Indexed {len(entries)} recordings; MP3s untouched.")
+    print(f"Indexed {len(entries)} recordings; Audio files untouched.")
 
 if __name__ == "__main__":
     main()
