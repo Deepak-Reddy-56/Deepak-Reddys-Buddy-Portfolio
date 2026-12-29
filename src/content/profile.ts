@@ -8,10 +8,9 @@ export const profile = {
   name: 'Deepak',
   role: 'Software developer',
   /**
-   * Photo: drop an image in /public (e.g. /public/deepak.jpg) and set its path
-   * here. Until then the monogram stands in.
+   * Portrait shown during Buddy’s introduction. A missing photo falls back to the monogram.
    */
-  photo: null as string | null,
+  photo: '/deepak.webp' as string | null,
   bio: {
     lead: 'I build software, end to end.',
     rest: 'Backend systems, full-stack products and tools that solve a real problem. I like knowing what happens between a click and the response.',
