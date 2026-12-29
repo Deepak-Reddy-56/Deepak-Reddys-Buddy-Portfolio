@@ -21,13 +21,18 @@ export function HeroSection() {
   return (
     <section id="home" className={styles.hero} aria-labelledby="hero-title">
       <div className={styles.profile}>
-        <span className={styles.photo} data-profile-part="photo">
-          {profile.photo ? <img src={profile.photo} alt="" /> : <span aria-hidden="true">{site.monogram}</span>}
-        </span>
-        <h1 id="hero-title" className={styles.tag} data-profile-part="tag">
-          <span className={styles.tagLead}>Hello, I’m {profile.name}.</span>
-          <span className={styles.tagRest}>I’m a {profile.role.toLowerCase()}.</span>
-        </h1>
+        <div className={styles.profileIdentity}>
+          <span className={styles.photo} data-profile-part="photo">
+            {profile.photo ? <img src={profile.photo} alt="" /> : <span aria-hidden="true">{site.monogram}</span>}
+          </span>
+          <h1 id="hero-title" className={styles.tag} data-profile-part="tag">
+            <span className={styles.tagLead}>Hello, I’m {profile.name}.</span>
+            <span className={styles.tagRest}>I’m a {profile.role.toLowerCase()}.</span>
+          </h1>
+        </div>
+        <a className={styles.resumeLink} href="/Deepak_Reddy_Resume.pdf" download="Deepak_Reddy_Resume.pdf">
+          Download my resume here
+        </a>
       </div>
 
       <BuddySeat seat="hero" size="corner" line={dialogue.hero} spoken className={styles.corner} />
