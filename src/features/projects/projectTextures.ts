@@ -9,7 +9,7 @@ export function projectTileCrop(project: Project) {
 }
 
 export function projectTileUrl(project: Project): string {
-  return import.meta.env.BASE_URL + 'projects/' + project.slug + (project.slug === 'lotlens' ? '.svg' : '.webp');
+  return import.meta.env.BASE_URL + 'projects/' + project.slug + (['lotlens', 'tomato-dispatch'].includes(project.slug) ? '.svg' : '.webp');
 }
 
 const SIZE = 960;

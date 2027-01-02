@@ -8,11 +8,10 @@ export function evidence(recalled:string[],canonical:string[],current:string){
  const known=new Set(canonical);
  return {linked:[...new Set(recalled.filter(c=>known.has(c)&&c!==current))].sort(),unlinked:[...new Set(recalled.filter(c=>!known.has(c)))].sort()};
 }
-export type LoginEvent={time:number;failed:boolean};
-export function detect(events:LoginEvent[],now:number){
- const failed=events.filter(e=>e.failed&&e.time>=now-300&&e.time<=now).length;
- const recent=events.filter(e=>e.time>=now-60&&e.time<=now).length;
- return {failed,recent,rule:failed>=5?'Brute force':recent>=15?'High frequency':null};
+export type DispatchRider={id:string;distance:number;online:boolean;active:number;pending:number;capacity:number};
+export function nearestEligibleRider(riders:DispatchRider[]){
+ return riders.filter(r=>r.online&&r.active+r.pending<r.capacity)
+  .sort((a,b)=>a.distance-b.distance||a.id.localeCompare(b.id))[0]??null;
 }
 // Selected local heuristic categories from script.js; no model or URL fetching.
 const urgency=['urgent','immediately','now','asap','act now','final notice','last warning','suspend','suspended','verify now','limited time','expires','deadline'];

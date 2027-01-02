@@ -14,6 +14,30 @@ const t=(node:string,text:string)=>({node,text});
 const d=(title:string,text:string)=>({title,text});
 
 export const caseStudies: Record<string,CaseStudy> = {
+ 'tomato-dispatch': {
+  branch:'main',tagline:'Dispatch at city scale, with correctness under concurrency.',
+  problem:'A food delivery platform targeting 50,000 orders per day in one city must assign eligible nearby riders without duplicate assignments or exceeding capacity, even when orders become ready concurrently.',
+  solution:'A Fastify API owns the authenticated order and payment lifecycle. PostgreSQL persists orders, offers and a transactional dispatch outbox; a background worker reads the outbox, finds nearby online riders through Redis GEO, and reserves capacity transactionally. Customers receive authenticated SSE tracking and refreshed ETAs.',
+  context:'Backend engineering challenge. The repository includes the React role-based application, OpenAPI contract, architecture, raw benchmark reports, tests and an Azure evaluation deployment. The application link is public; the control-room live demo requires a provisioned administrator and passkey.',
+  decisions:[
+   d('Durable asynchronous dispatch','Writing the READY transition and dispatch outbox in one transaction avoids losing work if a process stops. A polling worker can retry unassigned or expired offers without blocking the order request.'),
+   d('Capacity-safe rider reservation','Online GEO candidates are filtered by eligibility and load. PostgreSQL order and rider row locks, pending-offer reservations, and partial unique indexes protect assignments against concurrent requests.'),
+   d('Fast location and live tracking','Five-second rider location pings update Redis GEO, a 60-second presence TTL and Pub/Sub rather than writing each location to SQL. Authenticated SSE connects tracking updates and ETA estimates to the owning customer.')
+  ],
+  outcome:'Documented historical synthetic benchmarks delivered 50,000 of 50,000 orders locally in 500.80 s (100 arrivals/s, P95 READY-to-offer 305.98 ms). An Azure HTTPS run delivered 2,700 of 2,700 orders at 3 arrivals/s, with P95 READY-to-offer 255 ms, zero audited duplicate assignments or capacity violations, and peak rider load 2/2.',
+  limitation:'These are historical accelerated synthetic workloads, not real-world travel time, an eight-hour endurance test, a new benchmark of the current build or a production SLA. Payments and control-room movement are simulated; do not enter real credentials or financial information.',
+  nodes:[
+   n('ui','Role-based app','React / TypeScript','Customer ordering and tracking, restaurant preparation, rider offers and administrator operations.','frontend/src/main.tsx',0,0),
+   n('api','Order + payment API','Fastify / Node.js','JWT and role / ownership checks, idempotent creation, signed payment events and legal order transitions.','src/modules/orders/orderService.ts',1,0),
+   n('outbox','Dispatch outbox worker','Async database polling','Processes durable READY work, sweeps stale rider locations and retries dispatch cycles.','src/modules/dispatch/dispatchOutboxWorker.ts',1,1),
+   n('dispatch','Dispatch offer engine','Reservation / assignment','Filters nearby online riders, locks orders and riders, checks capacity and creates or accepts expiring offers.','src/modules/dispatch/dispatchOfferService.ts',2,1),
+   n('db','PostgreSQL database','Durable state','Orders, payments, offers, capacity and outbox state; transactional locks and uniqueness constraints.','database/migrations/010_dispatch_offers_and_pickup_locations.sql',1,2),
+   n('redis','Redis GEO / presence','Hot state / Pub/Sub','Spatial search, location pings, online TTL and location events.','src/modules/riders/riderLocationService.ts',2,2),
+   n('tracking','Live tracking','Authenticated SSE','Authorized tracking snapshots, rider location, estimated ETA and updates.','src/modules/orders/orderTrackingService.ts',2,0)
+  ],
+  edges:[e('ui','api','REST / JWT'),e('api','db','Order + outbox transaction'),e('db','outbox','Poll durable work'),e('outbox','dispatch','Process READY orders'),e('dispatch','redis','Nearby online riders'),e('dispatch','db','Lock + reserve / accept'),e('redis','tracking','Location updates'),e('db','tracking','Order / assignment state'),e('tracking','ui','SSE + ETA')],
+  trace:[t('ui','A customer creates an order. The restaurant marks the paid order READY.'),t('api','The API validates identity, idempotency and lifecycle transitions.'),t('db','The READY state and dispatch outbox entry are committed together.'),t('outbox','The background worker picks up durable dispatch work.'),t('dispatch','The offer engine searches for an eligible rider.'),t('redis','GEO search and online TTL identify nearby, currently online candidates.'),t('dispatch','A rider is selected; the engine rechecks capacity under row locks and reserves an offer.'),t('db','Offer acceptance and assignment are committed with capacity and uniqueness checks.'),t('tracking','The customer’s authorized SSE stream reports order and rider state with refreshed ETA.'),t('ui','The customer sees live status and tracking updates.')]
+ },
  'secure-bms-provenance': {
   branch:'main',tagline:'A verifiable chain of custody for battery components.',
   problem:'A component changes hands several times before assembly. Disconnected records make it difficult to verify its origin, certification and current custody.',
@@ -58,17 +82,6 @@ export const caseStudies: Record<string,CaseStudy> = {
   nodes:[n('ui','Investigation UI','React / TypeScript','Select a case and review evidence, actions and verification.','frontend/src/App.tsx',0,0),n('api','Case API','FastAPI','Case intake, investigation and QA endpoints.','backend/app/routers/cases.py',1,0),n('agent','Investigation service','Orchestrator','Retrieves candidate IDs, validates evidence and coordinates synthesis.','backend/app/services/investigation_service.py',1,1),n('memory','Hindsight adapter','Derived memory','Async recall, reflect and retain operations; not the source of truth.','backend/app/services/hindsight_service.py',2,1),n('db','Canonical SQL','SQLAlchemy','Cases, actions, verifications and memory-sync state.','backend/app/models.py',0,1),n('qa','Human QA','Verification','Engineer-approved action and verification determine case status.','docs/ARCHITECTURE.md',1,2)],
   edges:[e('ui','api','Case request'),e('api','agent','Investigate'),e('agent','memory','Recall / reflect'),e('agent','db','Validate evidence'),e('agent','qa','Evidence-backed review'),e('qa','db','Verified outcome')],
   trace:[t('ui','Select a manufacturing case to investigate.'),t('api','The case endpoint starts investigation.'),t('agent','The orchestrator prepares the retrieval request.'),t('memory','Hindsight recalls historical experiences.'),t('db','Candidate IDs are validated against canonical records.'),t('qa','Evidence and synthesis inform an engineer’s action and QA verification.')]
- },
- 'sentinellog': {
-  branch:'main',tagline:'Security events made visible and actionable.',
-  problem:'Repeated login failures and high-frequency attempts are hard to spot in raw logs, and manual IP blocking cannot respond consistently.',
-  solution:'A FastAPI application records login activity, runs rule-based detection, applies IP blocking and exposes aggregated analytics in an admin console.',
-  context:'Rule-based security log monitoring project. This is the documented application architecture, not a claim of enterprise-scale threat coverage.',
-  decisions:[d('Explicit detection rules','The application detects brute-force and high-frequency login patterns with configurable rule logic rather than an opaque classifier.'),d('Enforcement at the boundary','Blocked IPs are checked by middleware, so enforcement is separate from dashboard presentation.'),d('Readable analytics','Pandas aggregations and Chart.js expose timelines, summaries and top sources.')],
-  outcome:'The repository contains authentication, database, threat-detection and analytics test suites, along with synthetic seed data and an admin dashboard.',
-  nodes:[n('ui','Login / admin console','HTML / JavaScript','Login forms, security charts, logs and IP controls.','frontend/admin_logs.html',0,0),n('api','FastAPI app','Middleware / routing','Checks blocked IPs and routes authentication and analytics requests.','app/main.py',1,0),n('auth','Auth + log services','Event capture','Authenticates users and records structured login events.','app/services/auth_service.py',2,0),n('detect','Threat detection','Rule engine','Evaluates suspicious activity patterns and triggers blocking.','app/services/threat_service.py',2,1),n('db','SQLite','Event storage','Stores logs, users, alerts and IP blocking records.','app/database/database.py',1,1),n('analytics','Analytics service','Pandas','Aggregates stored events for the admin dashboard.','app/services/analytics_service.py',0,1)],
-  edges:[e('ui','api','HTTP request'),e('api','auth','Authenticate / log'),e('auth','detect','Evaluate attempts'),e('auth','db','Record activity'),e('detect','db','Alerts / IP block'),e('db','analytics','Aggregate events'),e('analytics','ui','Dashboard data')],
-  trace:[t('ui','A login attempt is made.'),t('api','Middleware checks whether the source IP is already blocked.'),t('auth','Authentication and structured logging record the attempt.'),t('detect','Rule logic evaluates the activity.'),t('db','Alerts and blocking state are persisted as applicable.'),t('analytics','The dashboard can display aggregated activity.')]
  },
  'phishing-shield': {
   branch:'master',tagline:'Explain suspicious messages before acting on them.',

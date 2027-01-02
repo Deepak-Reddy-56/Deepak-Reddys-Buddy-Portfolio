@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 960 960" role="img" aria-labelledby="title">
+  <title id="title">Tomato Dispatch brand card</title>
+  <defs>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#292721" flood-opacity=".15"/>
+    </filter>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fffdf9"/><stop offset="1" stop-color="#f5f3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="960" fill="#e9e5dc"/>
+  <rect x="116" y="108" width="728" height="749" rx="79" fill="url(#paper)" filter="url(#shadow)"/>
+  <circle cx="480" cy="368" r="106" fill="#bc3325"/>
+  <text x="480" y="424" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="180" font-weight="800" text-anchor="middle">t</text>
+  <text x="480" y="572" fill="#263c32" font-family="Arial, Helvetica, sans-serif" font-size="108" font-weight="800" letter-spacing="-6" text-anchor="middle">tomato<tspan fill="#bc3325">.</tspan></text>
+</svg>

@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/projects/tomato-dispatch",
+      "destination": "/index.html"
+    },
+    {
       "source": "/projects/secure-bms-provenance",
       "destination": "/index.html"
     },
@@ -10,10 +14,6 @@
     },
     {
       "source": "/projects/lotlens",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/projects/sentinellog",
       "destination": "/index.html"
     },
     {

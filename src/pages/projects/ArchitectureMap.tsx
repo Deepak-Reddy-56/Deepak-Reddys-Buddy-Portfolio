@@ -16,7 +16,7 @@ const key=(i:number)=>'edge-'+i;
 const palettes={interface:'#222222',service:'#555555',storage:'#888888',external:'#aaaaaa'};
 type Kind=keyof typeof palettes;
 function kind(n:SystemNode):Kind {
-  if(/database|ledger|mongo|sqlite|firestore|canonical sql/i.test(n.title))return 'storage';
+  if(/database|ledger|mongo|sqlite|firestore|canonical sql|redis/i.test(n.title))return 'storage';
   if(/gateway|hindsight|gemini|cloudinary|human qa/i.test(n.title))return 'external';
   if(n.id==='ui'||n.id==='result'||n.id==='visual')return 'interface';
   return 'service';

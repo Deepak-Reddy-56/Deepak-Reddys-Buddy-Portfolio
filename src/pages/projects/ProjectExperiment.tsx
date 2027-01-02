@@ -1,7 +1,7 @@
 import {useState,cloneElement,type ReactNode,type ReactElement} from 'react';
 import type {Project} from '../../content/projects';
 import type {CaseStudy} from '../../content/caseStudies';
-import {conflicts,evidence,detect,signals,distanceMatrix,priceOrder,type Reservation,type LoginEvent} from './experimentRules';
+import {conflicts,evidence,nearestEligibleRider,signals,distanceMatrix,priceOrder,type Reservation,type DispatchRider} from './experimentRules';
 import s from './ProjectXRay.module.css';
 import l from './ProjectExperiment.module.css';
 
@@ -36,12 +36,29 @@ function Memory({project,study,onInspect}:Props){
   <div className={s.labGrid+' '+l.space}><div className={s.inputs}><div className={s.component}><span className={s.mono}>CANONICAL CURRENT CASE</span><strong>{known[0]}</strong><small>Manufacturing defect / synthetic</small></div>{candidates.map(id=><label key={id} className={l.check}><input type="checkbox" checked={chosen.includes(id)} onChange={e=>{setChosen(v=>e.target.checked?[...v,id]:v.filter(x=>x!==id));setChecked(false);}}/>{id}</label>)}<button type="button" className={s.execute} onClick={()=>{setChecked(true);onInspect('db');}}>Validate evidence <span>↗</span></button></div><Result title="EVIDENCE PACKET">{checked?<><Line name="Historical evidence" value={report.linked.join(', ')||'None'}/><Line name="Unlinked / excluded" value={report.unlinked.join(', ')||'None'}/><Line name="Current case" value={chosen.includes(known[0])?'Excluded from historical evidence':'Not recalled'}/><Line name="Decision authority" value="Human review required"/></>:<Line name="Ready" value="Select candidate references and validate."/>}</Result></div>
  </Shell>;
 }
-function Security({project,study,onInspect}:Props){
- const [now,setNow]=useState(0),[events,setEvents]=useState<LoginEvent[]>([]),[blocked,setBlocked]=useState<string|null>(null),[status,setStatus]=useState('No events recorded.');
- const stats=detect(events,now);
- const add=(failed:boolean)=>{if(blocked){setStatus('Request refused by blocked-IP middleware.');onInspect('api');return;}const updated=[...events,{time:now,failed}];setEvents(updated);const result=detect(updated,now);if(result.rule){setBlocked(result.rule);setStatus('IP blocked / '+result.rule);onInspect('detect');}else{setStatus(failed?'Failed login recorded':'Successful login recorded');onInspect('auth');}};
- return <Shell title="Trigger a detection rule." description="Generate synthetic login events from one demo IP. Watch the rolling time windows and automatic blocking." reset={()=>{setNow(0);setEvents([]);setBlocked(null);setStatus('No events recorded.');}} note="The local model follows the source thresholds: at least five failed attempts in five minutes, or fifteen attempts in one minute. This is not a real login service or network test." source={project.repo+'/blob/'+study.branch+'/app/services/threat_service.py'}>
- <div className={l.metrics}>{[{label:'Failed / 5 min',n:stats.failed,max:5},{label:'All / 1 min',n:stats.recent,max:15}].map(m=><div key={m.label}><span>{m.label}</span><strong>{m.n} / {m.max}</strong><div className={l.meter}><i style={{width:Math.min(100,m.n/m.max*100)+'%'}}/></div></div>)}</div><div className={s.labGrid}><div className={s.inputs}><button className={s.execute} type="button" onClick={()=>add(true)}>Record failed login <span>+</span></button><button className={s.button} type="button" onClick={()=>add(false)}>Record successful login</button><button className={s.button} type="button" onClick={()=>{setNow(n=>n+60);setStatus('Demo clock advanced by one minute.');}}>Advance 60 seconds</button></div><Result title="SECURITY EVENTS"><Line name="Demo clock" value={now+' seconds'}/><Line name="Source status" value={blocked?'BLOCKED / '+blocked:'Allowed'}/><Line name="Events recorded" value={events.length}/><Line name="Latest event" value={status}/></Result></div>
+const demoRiders:DispatchRider[]=[
+ {id:'Rider A',distance:.3,online:true,active:2,pending:0,capacity:2},
+ {id:'Rider B',distance:.8,online:true,active:0,pending:0,capacity:2},
+ {id:'Rider C',distance:1.2,online:false,active:0,pending:0,capacity:2},
+];
+function Dispatch({project,study,onInspect}:Props){
+ const [riders,setRiders]=useState(demoRiders);
+ const [result,setResult]=useState('Ready to dispatch a new synthetic order.');
+ const candidate=nearestEligibleRider(riders);
+ const pending=riders.find(r=>r.pending>0&&r.online);
+ const reserve=()=>{
+  if(!candidate){setResult('No eligible rider / retry later');onInspect('outbox');return;}
+  setRiders(v=>v.map(r=>r.id===candidate.id?{...r,pending:r.pending+1}:r));
+  setResult('OFFER RESERVED / '+candidate.id);onInspect('dispatch');
+ };
+ const accept=()=>{
+  if(!pending)return;
+  setRiders(v=>v.map(r=>r.id===pending.id?{...r,pending:r.pending-1,active:r.active+1}:r));
+  setResult('ASSIGNED / '+pending.id);onInspect('db');
+ };
+ return <Shell title="Dispatch an order." description="The closest rider may be full or offline. Reserve offers for the nearest eligible rider and watch pending reservations consume capacity before acceptance." reset={()=>{setRiders(demoRiders);setResult('Ready to dispatch a new synthetic order.');}} note="Illustrative nearest-first model with synthetic riders and distances. The actual service also uses database transactions, row locks, expiry, route batching and surge policies; this browser exercise does not test concurrent writes or contact the backend." source={project.repo+'/blob/'+study.branch+'/src/modules/dispatch/dispatchOfferService.ts'}>
+  <div className={l.metrics}>{riders.map(r=><div key={r.id}><span>{r.id} · {r.distance} km</span><strong>{r.active+r.pending} / {r.capacity}</strong><div className={l.meter}><i style={{width:(r.active+r.pending)/r.capacity*100+'%'}}/></div><small>{r.active} active · {r.pending} pending</small><label className={l.check}><input type="checkbox" checked={r.online} onChange={e=>{const online=e.target.checked;setRiders(v=>v.map(x=>x.id===r.id?{...x,online}:x));setResult('Presence updated / '+r.id);onInspect('redis');}}/>Online</label></div>)}</div>
+  <div className={s.labGrid+' '+l.space}><div className={s.inputs}><button type="button" className={s.execute} onClick={reserve}>Reserve next offer <span>↗</span></button><button type="button" className={s.button} disabled={!pending} onClick={accept}>Accept an online rider’s offer</button></div><Result title="DISPATCH / CAPACITY"><Line name="Next eligible rider" value={candidate?candidate.id+' · '+candidate.distance+' km':'None'}/><Line name="Pending offers" value={riders.reduce((sum,r)=>sum+r.pending,0)}/><Line name="Active deliveries" value={riders.reduce((sum,r)=>sum+r.active,0)}/><Line name="Latest result" value={result}/></Result></div>
  </Shell>;
 }
 function Phishing({project,study,onInspect}:Props){
@@ -66,5 +83,5 @@ function Store({project,study,onInspect}:Props){
  <div className={s.labGrid+' '+l.space}><div className={s.inputs}><div className={s.component}><span className={s.mono}>SERVER CATALOG / DEMO ITEM</span><strong>80 → 60</strong><small>25% discount · shipping 5</small></div><Field name="Quantity"><input type="number" min="1" max="20" value={quantity} onChange={e=>{setQuantity(Math.max(1,Math.min(20,Math.floor(+e.target.value)||1)));clear();}}/></Field><Field name="Client-submitted unit price"><input type="number" min="0" max="9999" value={client} onChange={e=>{setClient(Math.max(0,Math.min(9999,+e.target.value||0)));clear();}}/></Field><label className={l.check}><input type="checkbox" checked={auth} onChange={e=>{setAuth(e.target.checked);clear();}}/>Authenticated</label><label className={l.check}><input type="checkbox" checked={stock} onChange={e=>{setStock(e.target.checked);clear();}}/>In stock</label><button type="button" className={s.execute} onClick={()=>{const r=priceOrder(quantity,stock,auth);setResult(r);onInspect(!auth?'auth':r.ok?'db':'api');}}>Submit demo order <span>↗</span></button></div><Result title="SERVER RESPONSE"><Line name="Client claims subtotal" value={client*quantity}/>{result?<><Line name="Validation" value={result.ok?'ACCEPTED':'REJECTED'}/><Line name="Decision" value={result.reason}/>{result.ok&&<Line name="Authoritative total" value={result.total}/>}</>:<Line name="Awaiting request" value="Submit demo order"/>}</Result></div>
  </Shell>;
 }
-const experiments:Record<string,(p:Props)=>ReactNode>={'vroom':Booking,'lotlens':Memory,'sentinellog':Security,'phishing-shield':Phishing,'campuscopilot':Campus,'clara-co':Store};
+const experiments:Record<string,(p:Props)=>ReactNode>={'vroom':Booking,'lotlens':Memory,'tomato-dispatch':Dispatch,'phishing-shield':Phishing,'campuscopilot':Campus,'clara-co':Store};
 export function ProjectExperiment(props:Props){const Experiment=experiments[props.project.slug];return Experiment?<Experiment {...props}/>:null;}

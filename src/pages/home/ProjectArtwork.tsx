@@ -6,13 +6,14 @@ type ProjectArtworkProps = { kind: Project['slug'] };
 const projectLabels: Record<Project['slug'], string> = {
   'secure-bms-provenance': 'Secure BMS Provenance',
   lotlens: 'LotLens',
-  sentinellog: 'SentinelLog',
+  'tomato-dispatch': 'Tomato Dispatch',
   'phishing-shield': 'Phishing Shield',
   campuscopilot: 'CampusCopilot',
   'clara-co': 'Clara & Co',
 };
 
 export function ProjectArtwork({ kind }: ProjectArtworkProps) {
+  if (kind === 'tomato-dispatch') return <img src={import.meta.env.BASE_URL + 'projects/tomato-dispatch.svg'} alt="Tomato Dispatch logo" />;
   return (
     <div className={styles.artwork} data-kind={kind} role="img" aria-label={projectLabels[kind] + ' interface concept visual'}>
       <div className={styles.window}>
@@ -22,7 +23,6 @@ export function ProjectArtwork({ kind }: ProjectArtworkProps) {
         </header>
         {kind === 'secure-bms-provenance' ? <BmsScene /> : null}
         {kind === 'lotlens' ? <LotLensScene /> : null}
-        {kind === 'sentinellog' ? <SentinelScene /> : null}
         {kind === 'phishing-shield' ? <PhishingScene /> : null}
         {kind === 'campuscopilot' ? <CampusScene /> : null}
         {kind === 'clara-co' ? <ClaraScene /> : null}
@@ -60,21 +60,6 @@ function LotLensScene() {
         <div className={styles.metrics}>{[['Similar cases','08'],['Evidence linked','24'],['Confidence','High']].map(([a,b]) => <div key={a}><small>{a}</small><b>{b}</b></div>)}</div>
         <div className={styles.chartBox}><small>Failure signal across recent batches</small><div className={styles.bars}>{[31,54,42,74,61,88,57,69,38,92,63,78,49,66,84,45].map((v,i) => <span key={i} style={{height: v + '%'}} />)}</div></div>
         <div className={styles.insight}><small>RECALLED EVIDENCE</small><b>Temperature drift preceded 3 similar failures</b></div>
-      </main>
-    </div>
-  );
-}
-
-function SentinelScene() {
-  return (
-    <div className={styles.appBody}>
-      <SideNav items={['Dashboard', 'Live logs', 'Blocked IPs', 'Rules', 'Settings']} />
-      <main className={styles.mainPanel}>
-        <div className={styles.kicker}>SECURITY OVERVIEW / LAST 24 HOURS</div>
-        <h3 className={styles.panelTitle}>Activity monitor</h3>
-        <div className={styles.metrics}>{[['Login attempts','1,284'],['Failed logins','37'],['Blocked IPs','04']].map(([a,b]) => <div key={a}><small>{a}</small><b>{b}</b></div>)}</div>
-        <div className={styles.tableHeading}><b>Recent activity</b><small>STATUS</small></div>
-        {['Failed login · 185.22.14.8','Password spray · 91.4.18.23','Successful login · 10.0.0.14'].map((s,i) => <div className={styles.row} key={s}><i />{s}<small className={i === 2 ? styles.good : styles.risk}>{i === 2 ? 'Allowed' : 'Blocked'}</small></div>)}
       </main>
     </div>
   );

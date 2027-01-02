@@ -16,6 +16,16 @@ export type Project = {
 
 export const projects: readonly Project[] = [
   {
+    slug: 'tomato-dispatch',
+    name: 'Tomato Dispatch',
+    summary:
+      'An API-first food delivery system designed for 50,000 orders per city per day, with asynchronous rider assignment, capacity-safe dispatch, live tracking and ETA.',
+    stack: ['TypeScript', 'Node.js', 'Fastify', 'PostgreSQL', 'Redis', 'React', 'Docker', 'Azure'],
+    context: 'Backend engineering challenge',
+    repo: 'https://github.com/Deepak-Reddy-56/tomato-dispatch',
+    liveUrl: 'https://tomato-dispatch.indiasouthcentral.cloudapp.azure.com/',
+  },
+  {
     slug: 'secure-bms-provenance',
     name: 'Secure BMS Provenance',
     summary:
@@ -39,14 +49,6 @@ export const projects: readonly Project[] = [
     stack: ['FastAPI', 'SQLAlchemy', 'React', 'TypeScript', 'Hindsight'],
     status: 'Development build',
     repo: 'https://github.com/Deepak-Reddy-56/LotLens',
-  },
-  {
-    slug: 'sentinellog',
-    name: 'SentinelLog',
-    summary:
-      'Logs login attempts, detects brute-force and high-frequency patterns, auto-blocks offending IPs and charts it all in an admin console.',
-    stack: ['FastAPI', 'SQLite', 'Pandas', 'Chart.js'],
-    repo: 'https://github.com/Deepak-Reddy-56/SentinelLog',
   },
   {
     slug: 'phishing-shield',
