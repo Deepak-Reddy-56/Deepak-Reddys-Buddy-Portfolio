@@ -457,10 +457,7 @@ export class BuddyDirector {
     if (seatId !== this.activeSeat) this.activate(seatId, now);
     this.seatedNow = seated && !this.dormant;
     const hover = this.pointerOnHim(now, seated) && !this.dormant && this.activeSeat !== 'menu';
-    if (hover !== !!document.documentElement.dataset.buddyHover) {
-      if (hover) document.documentElement.dataset.buddyHover = '';
-      else delete document.documentElement.dataset.buddyHover;
-    }
+    document.documentElement.toggleAttribute('data-buddy-hover', hover);
 
     // 5. Face: gaze, blink, expression.
     this.updateGaze(now, seated, flying);
